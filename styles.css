@@ -838,6 +838,18 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
 .dot-blue { width: 9px; height: 9px; border-radius: 50%; background: #0284c7; display: inline-block; }
 .dot-red { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; display: inline-block; }
 .dot-green { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; display: inline-block; }
+.dot-pct {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+}
 .btn-navy-ghost {
   appearance: none;
   background: rgba(255,255,255,0.12);
@@ -873,6 +885,82 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
 
 /* Vertical Grouped Column Chart (Provincial Performance) */
 .vbar-chart-wrap { width: 100%; overflow-x: auto; }
+.vbar-top-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f9ff 100%);
+  border: 1px solid #dbeafe;
+  border-left: 4px solid var(--mile-accent, #092c4c);
+  border-radius: 10px;
+}
+.vbar-mile-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.vbar-mile-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--mile-accent, #092c4c);
+  flex-shrink: 0;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.16);
+}
+.vbar-mile-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.vbar-mile-kicker {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+.vbar-mile-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.vbar-mile-scope {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  margin-left: 4px;
+}
+.vbar-overall-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.vbar-overall-pct {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.vbar-overall-pct.pct-high { background: #dcfce7; color: #15803d; }
+.vbar-overall-pct.pct-mid  { background: #e0f2fe; color: #0369a1; }
+.vbar-overall-pct.pct-zero { background: #f1f5f9; color: #64748b; }
 .vbar-svg { width: 100%; height: auto; display: block; min-width: 440px; }
 .vbar-group { cursor: pointer; transition: opacity 0.2s ease, filter 0.2s ease; }
 .vbar-group:hover rect.vbar-hit { fill: rgba(2, 132, 199, 0.06); }

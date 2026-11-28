@@ -1271,10 +1271,50 @@
 
   function renderProvincialColumnChart(provPerf, metric) {
     const wrap = $('#chartProvincialPerf');
-    const W = 560, H = 295;
-    const padL = 56, padR = 16, padT = 28, padB = 40;
+    const f = state.nepFilters;
+    const W = 560, H = 318;
+    const padL = 56, padR = 16, padT = 26, padB = 58;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
+
+    // Upper Milestone Display Banner
+    const mileKey = f.milestone;
+    const mileVis = mileKey !== 'ALL' ? MILESTONE_VISUALS[mileKey] : null;
+    const mileAccent = mileVis ? mileVis.color : '#092c4c';
+    const mileTitle = mileKey === 'ALL'
+      ? 'All Milestones'
+      : (mileVis ? mileVis.label : mileKey);
+    const mileIcon = mileVis
+      ? mileVis.icon
+      : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>';
+    const extraScope = [];
+    if (f.province !== 'ALL') extraScope.push(PROVINCE_DISPLAY[f.province] || f.province);
+    if (f.program !== 'ALL') extraScope.push(f.program);
+    if (f.marpo !== 'ALL') extraScope.push('MARPO: ' + f.marpo);
+    const scopedProvs = f.province !== 'ALL'
+      ? provPerf.filter(p => p.province === f.province)
+      : provPerf;
+    const sumTarget = scopedProvs.reduce((s, p) => s + p.target, 0);
+    const sumAccomp = scopedProvs.reduce((s, p) => s + p.accomp, 0);
+    const overallPct = sumTarget > 0 ? (sumAccomp / sumTarget) * 100 : 0;
+    const overallPctCls = overallPct >= 70 ? 'pct-high' : overallPct > 0 ? 'pct-mid' : 'pct-zero';
+    const fmtPctShort = (v) => (v > 0 && v < 0.1 ? v.toFixed(2) : v.toFixed(1)) + '%';
+
+    const topBannerHtml = `
+      <div class="vbar-top-banner" style="--mile-accent:${mileAccent};">
+        <div class="vbar-mile-group">
+          <span class="vbar-mile-icon">${mileIcon}</span>
+          <div class="vbar-mile-meta">
+            <span class="vbar-mile-kicker">Displayed Milestone</span>
+            <span class="vbar-mile-name">${esc(mileTitle)}${extraScope.length ? `<span class="vbar-mile-scope">• ${esc(extraScope.join(' • '))}</span>` : ''}</span>
+          </div>
+        </div>
+        <div class="vbar-overall-pill">
+          <span>${f.province !== 'ALL' ? esc(PROVINCE_DISPLAY[f.province] || f.province) : 'Region VIII'}: <strong>${fmtUnitVal(sumAccomp, metric)}</strong> / ${fmtUnitVal(sumTarget, metric)}</span>
+          <span class="vbar-overall-pct ${overallPctCls}">${fmtPctShort(overallPct)}</span>
+        </div>
+      </div>
+    `;
 
     const rawMax = Math.max(10, ...provPerf.map(p => Math.max(p.target, p.accomp)));
     const niceStep = (() => {
@@ -1313,19 +1353,27 @@
       const isSelected = state.nepFilters.province === p.province;
       const isDimmed = state.nepFilters.province !== 'ALL' && !isSelected;
       const cls = isSelected ? 'selected' : isDimmed ? 'dimmed' : '';
+      const pctLabel = fmtPctShort(p.pct);
+      const pillW = Math.max(46, pctLabel.length * 6.4 + 12);
+      const pillFill = p.pct >= 70 ? '#dcfce7' : p.pct > 0 ? '#e0f2fe' : '#f1f5f9';
+      const pillStroke = p.pct >= 70 ? '#86efac' : p.pct > 0 ? '#7dd3fc' : '#cbd5e1';
+      const pillText = p.pct >= 70 ? '#15803d' : p.pct > 0 ? '#0369a1' : '#64748b';
       return `
         <g class="vbar-group ${cls}" data-prov="${esc(p.province)}">
-          <rect class="vbar-hit" x="${(padL + groupW * idx + 3).toFixed(1)}" y="${padT - 8}" width="${(groupW - 6).toFixed(1)}" height="${plotH + 38}" rx="6" fill="transparent"/>
+          <rect class="vbar-hit" x="${(padL + groupW * idx + 3).toFixed(1)}" y="${padT - 8}" width="${(groupW - 6).toFixed(1)}" height="${plotH + 58}" rx="6" fill="transparent"/>
           <rect x="${tX.toFixed(1)}" y="${tY.toFixed(1)}" width="${barW}" height="${tH.toFixed(1)}" rx="4" fill="#dc2626"/>
           <text x="${(tX + barW / 2).toFixed(1)}" y="${(tY - 5).toFixed(1)}" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-weight="700">${fmtUnitCompact(p.target, metric)}</text>
           <rect x="${aX.toFixed(1)}" y="${aY.toFixed(1)}" width="${barW}" height="${aH.toFixed(1)}" rx="4" fill="#16a34a"/>
           <text x="${(aX + barW / 2).toFixed(1)}" y="${(aY - 5).toFixed(1)}" text-anchor="middle" fill="#15803d" font-size="10.5" font-weight="700">${fmtUnitCompact(p.accomp, metric)}</text>
-          <text x="${cx.toFixed(1)}" y="${H - 14}" text-anchor="middle" fill="#1e293b" font-size="11.5" font-weight="700">${esc(p.label)}</text>
+          <text x="${cx.toFixed(1)}" y="${H - 34}" text-anchor="middle" fill="#1e293b" font-size="11.5" font-weight="700">${esc(p.label)}</text>
+          <rect x="${(cx - pillW / 2).toFixed(1)}" y="${H - 25}" width="${pillW.toFixed(1)}" height="17" rx="8.5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="0.9"/>
+          <text x="${cx.toFixed(1)}" y="${H - 13.5}" text-anchor="middle" fill="${pillText}" font-size="9.8" font-weight="800">${pctLabel}</text>
         </g>
       `;
     }).join('');
 
     wrap.innerHTML = `
+      ${topBannerHtml}
       <svg class="vbar-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Provincial Performance Chart">
         <text x="15" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" fill="#475569" font-size="11.5" font-weight="700" transform="rotate(-90 15 ${(padT + plotH / 2).toFixed(1)})">${esc(yAxisTitle)}</text>
         ${gridSvg}
