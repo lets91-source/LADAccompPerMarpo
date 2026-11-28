@@ -434,6 +434,10 @@
               <button class="seg-btn" data-rank="pct" title="Rank by % Accomplishment vs. Downloaded Target">% Accomp.</button>
               <button class="seg-btn" data-rank="volume" title="Rank by Highest Accomplishment Delivered">Volume</button>
             </div>
+            <button type="button" class="btn-navy-ghost btn-rank-info" id="btnMarpoRankInfo" aria-expanded="false" title="Show how MARPO Ranking &amp; Award Score are computed">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>How Ranked</span>
+            </button>
             <div class="segmented segmented-navy" id="marpoViewToggle">
               <button class="seg-btn active" data-view="list">Ranked Summary</button>
               <button class="seg-btn" data-view="matrix">MARPO &times; Milestone</button>
@@ -442,6 +446,42 @@
           </div>
         </div>
         <div class="card-body">
+          <div id="marpoRankInfoBox" class="rank-info-box no-print" style="display:none;">
+            <div class="rank-info-head">
+              <strong>How MARPO Ranking &amp; Award Score Are Computed</strong>
+              <button type="button" class="rank-info-close" id="btnCloseMarpoRankInfo" aria-label="Close ranking info">&times;</button>
+            </div>
+            <div class="rank-info-grid">
+              <div class="rank-info-item" data-rank-card="weighted">
+                <div class="rank-info-badge">Weighted (Fair Award • 0–100 pts)</div>
+                <div class="rank-info-formula">Award Score = (50% &times; Rate Score) + (50% &times; Volume Score)</div>
+                <ul>
+                  <li><strong>Rate Score (50%):</strong> <code>(Accomplishment &divide; Downloaded Target) &times; 100</code> (capped at 100)</li>
+                  <li><strong>Volume Score (50%):</strong> <code>(MARPO Accomp. &divide; Highest MARPO Accomp.) &times; 100</code></li>
+                  <li>Balances efficiency and workload so high-target performers beat tiny 1-LH targets.</li>
+                </ul>
+              </div>
+              <div class="rank-info-item" data-rank-card="pct">
+                <div class="rank-info-badge">% Accomp. (Rate vs. Target)</div>
+                <div class="rank-info-formula">% Accomp. = (Accomplishment &divide; Downloaded Target) &times; 100</div>
+                <ul>
+                  <li>Ranks highest to lowest completion percentage against assigned target.</li>
+                  <li>Ties broken by higher Accomplishment, then larger Accomplished Area (Has).</li>
+                </ul>
+              </div>
+              <div class="rank-info-item" data-rank-card="volume">
+                <div class="rank-info-badge">Volume (Highest Output)</div>
+                <div class="rank-info-formula">Ranked by Total Accomplishment (Has / LHs / ARBs)</div>
+                <ul>
+                  <li>Rewards the largest actual output delivered under the selected Metric.</li>
+                  <li>Ties broken by higher % Accomplishment, then larger Accomplished Area (Has).</li>
+                </ul>
+              </div>
+            </div>
+            <div class="rank-info-foot">
+              <strong>Rules &amp; Tie-Breakers:</strong> Accomplishment counts only rows with a Date in Column S (<code>Date Accomplished</code>). Ties break by: (1) Higher Accomplishment &rarr; (2) Larger Accomplished Area (Has) &rarr; (3) Higher Downloaded Target. <code>(UNASSIGNED / BLANK)</code> is excluded from Top 5 Award Ribbons.
+            </div>
+          </div>
           <div id="chartMarpo" class="chart-box" style="margin-bottom:16px;"></div>
           <div class="table-wrap">
             <table class="data-table" id="tblMarpoSummary"></table>

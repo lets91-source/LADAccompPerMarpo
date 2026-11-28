@@ -4235,12 +4235,35 @@
       state.nepFilters.metric = b.dataset.metric;
       renderNepTab();
     }));
+    const syncMarpoRankInfoHighlight = () => {
+      const mode = state.nepFilters.marpoRankBy || 'weighted';
+      $$('#marpoRankInfoBox .rank-info-item').forEach(card => {
+        card.classList.toggle('active-mode', card.dataset.rankCard === mode);
+      });
+    };
+    syncMarpoRankInfoHighlight();
     $$('#marpoRankToggle .seg-btn').forEach(b => b.addEventListener('click', () => {
       $$('#marpoRankToggle .seg-btn').forEach(x => x.classList.remove('active'));
       b.classList.add('active');
       state.nepFilters.marpoRankBy = b.dataset.rank;
+      syncMarpoRankInfoHighlight();
       renderNepTab();
     }));
+    const btnRankInfo = $('#btnMarpoRankInfo');
+    const rankInfoBox = $('#marpoRankInfoBox');
+    if (btnRankInfo && rankInfoBox) {
+      const toggleRankInfo = (forceState) => {
+        const show = typeof forceState === 'boolean' ? forceState : rankInfoBox.style.display === 'none';
+        rankInfoBox.style.display = show ? 'block' : 'none';
+        btnRankInfo.classList.toggle('active', show);
+        btnRankInfo.setAttribute('aria-expanded', String(show));
+        syncMarpoRankInfoHighlight();
+      };
+      btnRankInfo.addEventListener('click', () => toggleRankInfo());
+      if ($('#btnCloseMarpoRankInfo')) {
+        $('#btnCloseMarpoRankInfo').addEventListener('click', () => toggleRankInfo(false));
+      }
+    }
     $$('#marpoViewToggle .seg-btn').forEach(b => b.addEventListener('click', () => {
       $$('#marpoViewToggle .seg-btn').forEach(x => x.classList.remove('active'));
       b.classList.add('active');
