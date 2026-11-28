@@ -169,6 +169,7 @@
       remarks: [],
       metric: 'area',
       includeBlankMarpo: true,
+      marpoRankBy: 'weighted',
       marpoView: 'list',
       mcdView: 'list',
       mcdSearch: '',
@@ -1228,19 +1229,40 @@
       }
     }
 
-    const marpoRows = Array.from(marpoMap.values())
-      .filter(m => m.accomp > 0 || m.target > 0 || m.targetLHs > 0)
-      .sort((a, b) => {
-        if (a.marpo === '(UNASSIGNED / BLANK)') return 1;
-        if (b.marpo === '(UNASSIGNED / BLANK)') return -1;
-        const pctA = a.target > 0 ? (a.accomp / a.target) * 100 : -1;
-        const pctB = b.target > 0 ? (b.accomp / b.target) * 100 : -1;
+    const rawMarpoRows = Array.from(marpoMap.values())
+      .filter(m => m.accomp > 0 || m.target > 0 || m.targetLHs > 0);
+    const namedMarposForScale = rawMarpoRows.filter(m => m.marpo !== '(UNASSIGNED / BLANK)');
+    const maxNamedAccomp = Math.max(1, ...namedMarposForScale.map(m => m.accomp));
+    rawMarpoRows.forEach(m => {
+      const rate = m.target > 0 ? Math.min(100, (m.accomp / m.target) * 100) : 0;
+      const vol = m.marpo === '(UNASSIGNED / BLANK)' ? 0 : Math.min(100, (m.accomp / maxNamedAccomp) * 100);
+      m.rateScore = rate;
+      m.volScore = vol;
+      m.weightedScore = m.accomp > 0 ? (0.5 * rate + 0.5 * vol) : 0;
+    });
+
+    const rankBy = f.marpoRankBy || 'weighted';
+    const marpoRows = rawMarpoRows.sort((a, b) => {
+      if (a.marpo === '(UNASSIGNED / BLANK)') return 1;
+      if (b.marpo === '(UNASSIGNED / BLANK)') return -1;
+      const pctA = a.target > 0 ? (a.accomp / a.target) * 100 : -1;
+      const pctB = b.target > 0 ? (b.accomp / b.target) * 100 : -1;
+      if (rankBy === 'weighted') {
+        if (Math.abs(b.weightedScore - a.weightedScore) > 1e-9) return b.weightedScore - a.weightedScore;
+        if (Math.abs(b.accomp - a.accomp) > 1e-9) return b.accomp - a.accomp;
+        if (Math.abs(b.accompArea - a.accompArea) > 1e-9) return b.accompArea - a.accompArea;
+      } else if (rankBy === 'volume') {
+        if (Math.abs(b.accomp - a.accomp) > 1e-9) return b.accomp - a.accomp;
+        if (Math.abs(pctB - pctA) > 1e-9) return pctB - pctA;
+        if (Math.abs(b.accompArea - a.accompArea) > 1e-9) return b.accompArea - a.accompArea;
+      } else {
         if (Math.abs(pctB - pctA) > 1e-9) return pctB - pctA;
         if (Math.abs(b.accomp - a.accomp) > 1e-9) return b.accomp - a.accomp;
         if (Math.abs(b.accompArea - a.accompArea) > 1e-9) return b.accompArea - a.accompArea;
-        if (Math.abs(b.target - a.target) > 1e-9) return b.target - a.target;
-        return a.marpo.localeCompare(b.marpo);
-      });
+      }
+      if (Math.abs(b.target - a.target) > 1e-9) return b.target - a.target;
+      return a.marpo.localeCompare(b.marpo);
+    });
 
     renderMarpoChart(marpoRows, metric);
     renderMarpoTable(marpoRows, metric);
@@ -1694,9 +1716,15 @@
     const scaleSource = namedTop.length ? namedTop : top;
     const maxVal = Math.max(1, ...scaleSource.map(r => Math.max(r.target, r.accomp)));
     const provLabel = PROVINCE_DISPLAY[state.nepFilters.province] || state.nepFilters.province;
+    const rankBy = state.nepFilters.marpoRankBy || 'weighted';
+    const rankDesc = rankBy === 'weighted'
+      ? 'Weighted Fair Award (50% Rate + 50% Volume)'
+      : rankBy === 'volume'
+        ? 'Highest Accomplishment Volume'
+        : '% Accomp. vs. Downloaded Target';
     const scopeNote = provSelected
-      ? `Ranked by % Accomp. vs. Downloaded Target • Showing all ${fmtInt(top.length)} MARPOs in ${esc(provLabel)}`
-      : `Ranked by % Accomp. vs. Downloaded Target • Showing Top ${fmtInt(top.length)} of ${fmtInt(rows.length)} MARPOs`;
+      ? `Ranked by ${rankDesc} • Showing all ${fmtInt(top.length)} MARPOs in ${esc(provLabel)}`
+      : `Ranked by ${rankDesc} • Showing Top ${fmtInt(top.length)} of ${fmtInt(rows.length)} MARPOs`;
     const legend = `
       <div class="chart-legend">
         <span class="legend-item"><span class="legend-swatch" style="background:linear-gradient(90deg,#eab308,#16a34a);"></span>Top 5 Performers (Ribbon Highlight)</span>
@@ -1745,10 +1773,18 @@
             <div class="hbar-track"><div class="hbar-fill" style="width:${aW}%;background:${barBg};"></div></div>
           </div>
           <div class="hbar-val">
-            <span>${pct === null ? '—' : pct.toFixed(1) + '%'}</span>
-            <small>${metric === 'area'
-              ? `${fmtAreaShort(r.accomp)} / ${fmtAreaShort(r.target)} Has`
-              : `${fmtInt(r.accomp)}/${fmtInt(r.target)} ${metric === 'lhs' ? 'LHs' : 'ARBs'} • ${fmtAreaShort(r.accompArea)} Has`}</small>
+            <span>${rankBy === 'weighted'
+              ? (isBlank ? '—' : `${(r.weightedScore || 0).toFixed(1)} pts`)
+              : rankBy === 'volume'
+                ? fmtMetric(r.accomp, metric)
+                : (pct === null ? '—' : pct.toFixed(1) + '%')}</span>
+            <small>${rankBy === 'weighted'
+              ? `${pct === null ? '—' : pct.toFixed(0) + '%'} • ${metric === 'area' ? `${fmtAreaShort(r.accomp)}/${fmtAreaShort(r.target)} Has` : `${fmtInt(r.accomp)}/${fmtInt(r.target)} ${metric === 'lhs' ? 'LHs' : 'ARBs'} • ${fmtAreaShort(r.accompArea)} Has`}`
+              : rankBy === 'volume'
+                ? `${pct === null ? '—' : pct.toFixed(0) + '%'}${metric === 'area' ? ` • ${fmtInt(r.accompLHs)} LHs` : ` • ${fmtAreaShort(r.accompArea)} Has`}`
+                : (metric === 'area'
+                  ? `${fmtAreaShort(r.accomp)} / ${fmtAreaShort(r.target)} Has`
+                  : `${fmtInt(r.accomp)}/${fmtInt(r.target)} ${metric === 'lhs' ? 'LHs' : 'ARBs'} • ${fmtAreaShort(r.accompArea)} Has`)}</small>
           </div>
         </div>
       `;
@@ -1757,7 +1793,8 @@
     $$('#chartMarpo .hbar-row').forEach((el, idx) => {
       const r = top[idx];
       const pct = fmtPct(r.accomp, r.target);
-      bindTooltip(el, `<strong>${esc(r.marpo)}</strong><br>Province: ${esc(Array.from(r.provinces).join(', ') || '—')}<br>% Accomplishment: <strong>${pct === null ? '—' : pct.toFixed(2) + '%'}</strong><br>Downloaded Target: ${fmtMetric(r.target, metric)}<br>Accomplishment: ${fmtAreaShort(r.accompArea)} Has (${fmtInt(r.accompLHs)} LHs, ${fmtInt(r.accompARBs)} ARBs)`);
+      const scoreLine = r.marpo === '(UNASSIGNED / BLANK)' ? '' : `<br>Weighted Award Score: <strong>${(r.weightedScore || 0).toFixed(1)} / 100</strong> (50% Rate + 50% Volume)`;
+      bindTooltip(el, `<strong>${esc(r.marpo)}</strong><br>Province: ${esc(Array.from(r.provinces).join(', ') || '—')}${scoreLine}<br>% Accomplishment: <strong>${pct === null ? '—' : pct.toFixed(2) + '%'}</strong><br>Downloaded Target: ${fmtMetric(r.target, metric)}<br>Accomplishment: ${fmtAreaShort(r.accompArea)} Has (${fmtInt(r.accompLHs)} LHs, ${fmtInt(r.accompARBs)} ARBs)`);
       el.addEventListener('click', () => {
         const mp = el.dataset.marpo;
         state.nepFilters.marpo = state.nepFilters.marpo === mp ? 'ALL' : mp;
@@ -1811,6 +1848,8 @@
     const totLHs = rows.reduce((s, r) => s + r.accompLHs, 0);
     const totARBs = rows.reduce((s, r) => s + r.accompARBs, 0);
 
+    const showScoreCol = (state.nepFilters.marpoRankBy || 'weighted') === 'weighted';
+
     tbl.innerHTML = `
       <thead>
         <tr>
@@ -1818,6 +1857,7 @@
           <th>MARPO</th>
           <th>Province</th>
           <th>Municipalities</th>
+          ${showScoreCol ? '<th class="num">Award Score</th>' : ''}
           <th class="num">Downloaded Target</th>
           <th class="num">Accomplishment</th>
           <th class="num">% Accomp.</th>
@@ -1852,6 +1892,7 @@
                 </td>
                 <td>${esc(Array.from(r.provinces).join(', ') || '—')}</td>
                 <td title="${esc(mcds.join(', '))}">${esc(mcdLabel)}</td>
+                ${showScoreCol ? `<td class="num"><strong>${isBlank ? '—' : (r.weightedScore || 0).toFixed(1)}</strong></td>` : ''}
                 <td class="num">${fmtMetric(r.target, metric)}</td>
                 <td class="num"><strong>${fmtMetric(r.accomp, metric)}</strong></td>
                 <td class="num">${pct === null ? '—' : pct.toFixed(1) + '%'}</td>
@@ -1866,7 +1907,7 @@
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="4">TOTAL (${rows.length} MARPO Groups)</td>
+          <td colspan="${showScoreCol ? 5 : 4}">TOTAL (${rows.length} MARPO Groups)</td>
           <td class="num">${fmtMetric(totTarget, metric)}</td>
           <td class="num">${fmtMetric(totAccomp, metric)}</td>
           <td class="num">${fmtPct(totAccomp, totTarget) === null ? '—' : fmtPct(totAccomp, totTarget).toFixed(1) + '%'}</td>
@@ -4192,6 +4233,12 @@
       $$('#nepMetricToggle .seg-btn').forEach(x => x.classList.remove('active'));
       b.classList.add('active');
       state.nepFilters.metric = b.dataset.metric;
+      renderNepTab();
+    }));
+    $$('#marpoRankToggle .seg-btn').forEach(b => b.addEventListener('click', () => {
+      $$('#marpoRankToggle .seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      state.nepFilters.marpoRankBy = b.dataset.rank;
       renderNepTab();
     }));
     $$('#marpoViewToggle .seg-btn').forEach(b => b.addEventListener('click', () => {

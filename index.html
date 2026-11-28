@@ -429,6 +429,11 @@
           </div>
           <div class="header-controls no-print">
             <label class="checkbox-light"><input type="checkbox" id="chkIncludeBlankMarpo" checked /> Include Unassigned</label>
+            <div class="segmented segmented-navy" id="marpoRankToggle" title="Choose MARPO Ranking Method">
+              <button class="seg-btn active" data-rank="weighted" title="Fair Award: 50% Rate (% Accomp.) + 50% Output Volume">Weighted</button>
+              <button class="seg-btn" data-rank="pct" title="Rank by % Accomplishment vs. Downloaded Target">% Accomp.</button>
+              <button class="seg-btn" data-rank="volume" title="Rank by Highest Accomplishment Delivered">Volume</button>
+            </div>
             <div class="segmented segmented-navy" id="marpoViewToggle">
               <button class="seg-btn active" data-view="list">Ranked Summary</button>
               <button class="seg-btn" data-view="matrix">MARPO &times; Milestone</button>
