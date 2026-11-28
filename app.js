@@ -726,6 +726,8 @@
 
       dot.className = 'status-dot status-ok';
       txt.textContent = 'Live synced: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if ($('#lpSyncDot')) $('#lpSyncDot').className = 'status-dot status-ok';
+      if ($('#lpSyncText')) $('#lpSyncText').textContent = 'Live synced: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       populateFilterDropdowns();
       renderAll();
       if (!silent) {
@@ -3689,12 +3691,44 @@
     el.setAttribute('aria-hidden', 'true');
   }
 
+  // ==================== LANDING PAGE LIVE METRICS ====================
+  function renderLandingMetrics() {
+    const nepValEl = $('#lpNepVal');
+    if (!nepValEl) return;
+
+    const consoAcc = state.conso.filter(isAccomplished);
+    const tgtArea = state.nep.reduce((s, r) => s + r.targetArea, 0);
+    const accArea = consoAcc.reduce((s, r) => s + r.area, 0);
+    const pct = tgtArea > 0 ? (accArea / tgtArea) * 100 : 0;
+    nepValEl.textContent = `${pct.toFixed(2)}%`;
+    if ($('#lpNepSub')) {
+      $('#lpNepSub').textContent = `${fmtAreaShort(accArea)} / ${fmtAreaShort(tgtArea)} Has • ${fmtInt(consoAcc.length)} Dated LHs`;
+    }
+
+    const optTotal = state.optool.length;
+    const optCarp = state.optool.reduce((s, r) => s + r.carpable, 0);
+    const optWork = state.optool.filter(r => r.problematic === 0).length;
+    const optQuick = state.optool.filter(r => r.hRank >= codeRank('10')).length;
+    if ($('#lpOptVal')) $('#lpOptVal').textContent = `${fmtInt(optTotal)} LHs`;
+    if ($('#lpOptSub')) $('#lpOptSub').textContent = `${fmtAreaShort(optCarp)} CARPable Has • ${fmtInt(optWork)} Workable`;
+
+    const pincsCount = state.pincs.length;
+    const pincsLhs = state.pincs.reduce((s, r) => s + r.lhs, 0);
+    const pincsArea = state.pincs.reduce((s, r) => s + r.area, 0);
+    if ($('#lpPincsVal')) $('#lpPincsVal').textContent = `${fmtInt(pincsCount)} PINCs`;
+    if ($('#lpPincsSub')) $('#lpPincsSub').textContent = `${fmtInt(pincsLhs)} Affected LHs • ${fmtAreaShort(pincsArea)} Has`;
+
+    if ($('#lpExecVal')) $('#lpExecVal').textContent = `${fmtInt(optQuick)} Quick Wins`;
+    if ($('#lpExecSub')) $('#lpExecSub').textContent = `Codes 10–15 ready for completion • Print-ready PDF`;
+  }
+
   // ==================== MASTER RENDER ====================
   function renderAll() {
     renderNepTab();
     renderOptoolTab();
     renderPincsTab();
     renderExecutiveBrief();
+    renderLandingMetrics();
   }
 
   // ==================== INIT & EVENT LISTENERS ====================
@@ -3871,6 +3905,72 @@
     });
     if ($('#fsDockExit')) $('#fsDockExit').addEventListener('click', exitAllReportsFullscreen);
     if ($('#fsDockPrint')) $('#fsDockPrint').addEventListener('click', () => window.print());
+
+    // ==================== LANDING PAGE NAVIGATION ====================
+    const landingEl = $('#landingPage');
+    function enterDashboard(targetTab, opts) {
+      if (!document.body.classList.contains('on-landing')) {
+        if (targetTab) switchTab(targetTab);
+        return;
+      }
+      if (opts && opts.province) {
+        state.nepFilters.province = opts.province;
+        if ($('#nepProvFilter')) $('#nepProvFilter').value = opts.province;
+        state.nepFilters.page = 1;
+        renderNepTab();
+      }
+      if (targetTab) switchTab(targetTab);
+      if (landingEl) {
+        landingEl.classList.add('lp-leaving');
+        setTimeout(() => {
+          document.body.classList.remove('on-landing');
+          landingEl.classList.remove('lp-leaving');
+          syncTopbarHeight();
+          window.scrollTo({ top: 0, behavior: 'auto' });
+          if (opts && opts.fullscreen) enterAllReportsFullscreen();
+        }, 200);
+      } else {
+        document.body.classList.remove('on-landing');
+        syncTopbarHeight();
+      }
+    }
+
+    function returnToLanding() {
+      exitAnyReportFullscreen();
+      exitAllReportsFullscreen();
+      closeMobileSidebar();
+      closeExcelColFilter();
+      document.body.classList.add('on-landing');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    if ($('#btnEnterDashboard')) $('#btnEnterDashboard').addEventListener('click', () => enterDashboard('nep'));
+    if ($('#btnNavEnter')) $('#btnNavEnter').addEventListener('click', () => enterDashboard('nep'));
+    if ($('#btnEnterFullscreen')) $('#btnEnterFullscreen').addEventListener('click', () => enterDashboard('nep', { fullscreen: true }));
+    if ($('#btnEnterBrief')) $('#btnEnterBrief').addEventListener('click', () => enterDashboard('executive'));
+    if ($('#btnBackToLanding')) $('#btnBackToLanding').addEventListener('click', returnToLanding);
+    if ($('#btnLandingFs')) {
+      $('#btnLandingFs').addEventListener('click', () => {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+    }
+    $$('.lp-module-card[data-lp-tab]').forEach(card => {
+      card.addEventListener('click', () => enterDashboard(card.dataset.lpTab));
+    });
+    $$('.lp-prov-pill[data-lp-prov]').forEach(pill => {
+      pill.addEventListener('click', () => enterDashboard('nep', { province: pill.dataset.lpProv }));
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && document.body.classList.contains('on-landing')) {
+        if (!e.target || e.target.tagName !== 'BUTTON') {
+          enterDashboard('nep');
+        }
+      }
+    });
 
     // Per-Report Full Screen Toggle for ALL report cards across all tabs
     const ICON_EXPAND = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
