@@ -241,7 +241,7 @@
 
   function fmtMetric(val, metric) {
     if (metric === 'area' || metric === 'carpable' || metric === 'totalArea') {
-      return fmtAreaShort(val) + ' has';
+      return fmtAreaShort(val) + ' Has';
     }
     return fmtInt(val);
   }
@@ -984,7 +984,7 @@
   }
 
   function fmtUnitVal(val, metric) {
-    if (metric === 'area') return fmtAreaShort(val) + ' ha';
+    if (metric === 'area') return fmtAreaShort(val) + ' Has';
     if (metric === 'lhs') return fmtInt(val) + ' LHs';
     return fmtInt(val) + ' ARBs';
   }
@@ -1331,7 +1331,7 @@
     })();
     const maxY = Math.ceil(rawMax / niceStep) * niceStep;
     const ticks = 6;
-    const yAxisTitle = metric === 'area' ? 'Area (ha)' : metric === 'lhs' ? 'No. of LHs' : 'No. of ARBs';
+    const yAxisTitle = metric === 'area' ? 'Area (Has)' : metric === 'lhs' ? 'No. of LHs' : 'No. of ARBs';
 
     let gridSvg = '';
     for (let i = 0; i <= ticks; i++) {
@@ -1402,7 +1402,7 @@
     const grid = $('#provDonutGrid');
     const r = 27;
     const circ = 2 * Math.PI * r;
-    const unitSuffix = metric === 'area' ? 'ha' : metric === 'lhs' ? 'LHs' : 'ARBs';
+    const unitSuffix = metric === 'area' ? 'Has' : metric === 'lhs' ? 'LHs' : 'ARBs';
 
     grid.innerHTML = provPerf.map(p => {
       const clamped = Math.min(100, p.pct);
@@ -1565,7 +1565,7 @@
   }
 
   function renderMilestoneTable(rows, metric) {
-    const unitHdr = metric === 'area' ? '(HA)' : metric === 'lhs' ? '(LHs)' : '(ARBs)';
+    const unitHdr = metric === 'area' ? '(Has)' : metric === 'lhs' ? '(LHs)' : '(ARBs)';
     const fmtCell = (v) => metric === 'area' ? fmtAreaShort(v) : fmtInt(v);
 
     // Keep official rows cleanly visible; only show (UNSPECIFIED) if it has records
@@ -1729,7 +1729,7 @@
     box.innerHTML = legend + `<div class="hbar-list">${list}</div>`;
     $$('#chartMarpo .hbar-row').forEach((el, idx) => {
       const r = top[idx];
-      bindTooltip(el, `<strong>${esc(r.marpo)}</strong><br>Province: ${esc(Array.from(r.provinces).join(', ') || '—')}<br>NEP Target: ${fmtMetric(r.target, metric)}<br>Accomplishment: ${fmtAreaShort(r.accompArea)} has (${fmtInt(r.accompLHs)} LHs, ${fmtInt(r.accompARBs)} ARBs)`);
+      bindTooltip(el, `<strong>${esc(r.marpo)}</strong><br>Province: ${esc(Array.from(r.provinces).join(', ') || '—')}<br>NEP Target: ${fmtMetric(r.target, metric)}<br>Accomplishment: ${fmtAreaShort(r.accompArea)} Has (${fmtInt(r.accompLHs)} LHs, ${fmtInt(r.accompARBs)} ARBs)`);
       el.addEventListener('click', () => {
         const mp = el.dataset.marpo;
         state.nepFilters.marpo = state.nepFilters.marpo === mp ? 'ALL' : mp;
@@ -1863,7 +1863,7 @@
   function openMarpoDrill(marpoName) {
     const conso = getFilteredConso().filter(r => (marpoName === '(UNASSIGNED / BLANK)' ? !r.marpo : r.marpo === marpoName));
     $('#drillTitle').textContent = `MARPO Landholdings — ${marpoName}`;
-    $('#drillSub').textContent = `${fmtInt(conso.length)} LHs • ${fmtArea(conso.reduce((s, r) => s + r.area, 0))} has`;
+    $('#drillSub').textContent = `${fmtInt(conso.length)} LHs • ${fmtArea(conso.reduce((s, r) => s + r.area, 0))} Has`;
     $('#tblDrill').innerHTML = `
       <thead>
         <tr>
@@ -1901,7 +1901,7 @@
     );
     $('#drillTitle').textContent = `Municipality Landholdings — ${mcdName} (${PROVINCE_DISPLAY[provinceName] || provinceName})`;
     const accCount = conso.filter(isAccomplished).length;
-    $('#drillSub').textContent = `${fmtInt(conso.length)} Target LHs (${fmtInt(accCount)} Accomplished) • ${fmtArea(conso.reduce((s, r) => s + r.area, 0))} has`;
+    $('#drillSub').textContent = `${fmtInt(conso.length)} Target LHs (${fmtInt(accCount)} Accomplished) • ${fmtArea(conso.reduce((s, r) => s + r.area, 0))} Has`;
     $('#tblDrill').innerHTML = `
       <thead>
         <tr>
@@ -2510,7 +2510,7 @@
     const slice = filtered.slice(start, start + ps);
 
     const metaEl = $('#consoLedgerMeta');
-    metaEl.innerHTML = `Showing ${total ? start + 1 : 0}–${Math.min(start + ps, total)} of ${fmtInt(total)} landholdings (${fmtArea(filtered.reduce((s, r) => s + r.area, 0))} has)${activeColCount ? ` <button type="button" class="xf-clear-chip" id="btnClearConsoCols">Clear ${activeColCount} Column Filter${activeColCount > 1 ? 's' : ''} &times;</button>` : ''}`;
+    metaEl.innerHTML = `Showing ${total ? start + 1 : 0}–${Math.min(start + ps, total)} of ${fmtInt(total)} landholdings (${fmtArea(filtered.reduce((s, r) => s + r.area, 0))} Has)${activeColCount ? ` <button type="button" class="xf-clear-chip" id="btnClearConsoCols">Clear ${activeColCount} Column Filter${activeColCount > 1 ? 's' : ''} &times;</button>` : ''}`;
     if ($('#btnClearConsoCols')) {
       $('#btnClearConsoCols').addEventListener('click', () => {
         state.colFilters.conso = {};
@@ -2690,13 +2690,13 @@
       </div>
       <div class="kpi-card" style="--kpi-accent:#0d9488;">
         <div class="kpi-label">Area per Title / Computed</div>
-        <div class="kpi-value">${fmtAreaShort(totArea)} <span style="font-size:13px;font-weight:600;color:#64748b;">has</span></div>
-        <div class="kpi-sub">Computed Area: ${fmtAreaShort(compArea)} has</div>
+        <div class="kpi-value">${fmtAreaShort(totArea)} <span style="font-size:13px;font-weight:600;color:#64748b;">Has</span></div>
+        <div class="kpi-sub">Computed Area: ${fmtAreaShort(compArea)} Has</div>
       </div>
       <div class="kpi-card" style="--kpi-accent:#15803d;">
         <div class="kpi-label">CARPable Area</div>
-        <div class="kpi-value">${fmtAreaShort(carpArea)} <span style="font-size:13px;font-weight:600;color:#64748b;">has</span></div>
-        <div class="kpi-sub">Non-CARPable: ${fmtAreaShort(nonCarpArea)} has</div>
+        <div class="kpi-value">${fmtAreaShort(carpArea)} <span style="font-size:13px;font-weight:600;color:#64748b;">Has</span></div>
+        <div class="kpi-sub">Non-CARPable: ${fmtAreaShort(nonCarpArea)} Has</div>
       </div>
       <div class="kpi-card" style="--kpi-accent:#d97706;">
         <div class="kpi-label">Workable vs. Problematic</div>
@@ -2736,8 +2736,8 @@
           <div class="stage-val">${fmtMetric(val, metric)}</div>
           <div class="stage-meta">${fmtInt(subset.length)} LHs (${share.toFixed(1)}%)</div>
           <div class="stage-area">
-            <span>CARPable: <strong>${fmtAreaShort(stCarp)} ha</strong></span>
-            <span>Area per Title: <strong>${fmtAreaShort(stTotal)} ha</strong></span>
+            <span>CARPable: <strong>${fmtAreaShort(stCarp)} Has</strong></span>
+            <span>Area per Title: <strong>${fmtAreaShort(stTotal)} Has</strong></span>
           </div>
         </div>
       `;
@@ -2851,7 +2851,7 @@
 
     $$('#chartOptProvince .hbar-row').forEach((el, idx) => {
       const p = provSummary[idx];
-      bindTooltip(el, `<strong>${esc(p.province)}</strong><br>LHs: ${fmtInt(p.lhs)} (${fmtInt(p.workable)} Workable / ${fmtInt(p.problematic)} Prob.)<br>CARPable: ${fmtArea(p.carpable)} has<br>Highest Code: <strong>${esc(p.highestCode)}</strong> (${fmtDateDisplay(p.highestCodeDate)})<br>Latest Activity: ${fmtDateDisplay(p.latestDate)}`);
+      bindTooltip(el, `<strong>${esc(p.province)}</strong><br>LHs: ${fmtInt(p.lhs)} (${fmtInt(p.workable)} Workable / ${fmtInt(p.problematic)} Prob.)<br>CARPable: ${fmtArea(p.carpable)} Has<br>Highest Code: <strong>${esc(p.highestCode)}</strong> (${fmtDateDisplay(p.highestCodeDate)})<br>Latest Activity: ${fmtDateDisplay(p.latestDate)}`);
       el.addEventListener('click', () => {
         state.optFilters.province = state.optFilters.province === p.province ? 'ALL' : p.province;
         $('#optProvFilter').value = state.optFilters.province;
@@ -2965,7 +2965,7 @@
 
     $$('#chartOptStatus .hbar-row').forEach((el, idx) => {
       const s = statusSummary[idx];
-      bindTooltip(el, `<strong>Code ${esc(s.code)}</strong> (${esc(s.stage)})<br>${esc(s.desc)}<br>LHs: ${fmtInt(s.lhs)} (${fmtInt(s.workable)} Workable / ${fmtInt(s.problematic)} Prob.)<br>CARPable Area: ${fmtArea(s.carpable)} has<br>Date Range: ${fmtDateDisplay(s.earliestDate)} – ${fmtDateDisplay(s.latestDate)}`);
+      bindTooltip(el, `<strong>Code ${esc(s.code)}</strong> (${esc(s.stage)})<br>${esc(s.desc)}<br>LHs: ${fmtInt(s.lhs)} (${fmtInt(s.workable)} Workable / ${fmtInt(s.problematic)} Prob.)<br>CARPable Area: ${fmtArea(s.carpable)} Has<br>Date Range: ${fmtDateDisplay(s.earliestDate)} – ${fmtDateDisplay(s.latestDate)}`);
       el.addEventListener('click', () => toggleOptCodeSelection(s.code));
     });
   }
@@ -3102,7 +3102,7 @@
     const start = (state.optFilters.page - 1) * ps;
     const slice = filtered.slice(start, start + ps);
 
-    $('#optLedgerMeta').innerHTML = `Showing ${total ? start + 1 : 0}–${Math.min(start + ps, total)} of ${fmtInt(total)} landholdings (${fmtArea(filtered.reduce((s, r) => s + r.carpable, 0))} CARPable has)${activeColCount ? ` <button type="button" class="xf-clear-chip" id="btnClearOptCols">Clear ${activeColCount} Column Filter${activeColCount > 1 ? 's' : ''} &times;</button>` : ''}`;
+    $('#optLedgerMeta').innerHTML = `Showing ${total ? start + 1 : 0}–${Math.min(start + ps, total)} of ${fmtInt(total)} landholdings (${fmtArea(filtered.reduce((s, r) => s + r.carpable, 0))} CARPable Has)${activeColCount ? ` <button type="button" class="xf-clear-chip" id="btnClearOptCols">Clear ${activeColCount} Column Filter${activeColCount > 1 ? 's' : ''} &times;</button>` : ''}`;
     if ($('#btnClearOptCols')) {
       $('#btnClearOptCols').addEventListener('click', () => {
         state.colFilters.opt = {};
@@ -3325,7 +3325,7 @@
         <div class="kpi-hero-meta">
           <div class="kpi-hero-label">Affected Area</div>
           <div class="kpi-hero-sub">Total Hectares Impacted</div>
-          <div class="kpi-hero-val">${fmtAreaShort(totalArea)} ha</div>
+          <div class="kpi-hero-val">${fmtAreaShort(totalArea)} Has</div>
         </div>
       </div>
 
@@ -3352,7 +3352,7 @@
         <div class="prov-tile ${isSelected ? 'active' : ''} ${pRows.length === 0 ? 'empty' : ''}" data-pincs-prov="${esc(t.province)}">
           <div class="prov-name">${esc(PROVINCE_DISPLAY[t.province] || t.province)}</div>
           <div class="prov-stat">${fmtInt(pRows.length)} <span style="font-size:12px;font-weight:600;color:#64748b;">PINCs</span></div>
-          <div class="prov-meta">${pRows.length ? `${fmtInt(pLhs)} LHs • ${fmtAreaShort(pArea)} ha` : 'No entries encoded yet'}</div>
+          <div class="prov-meta">${pRows.length ? `${fmtInt(pLhs)} LHs • ${fmtAreaShort(pArea)} Has` : 'No entries encoded yet'}</div>
           <a class="pincs-open-tab no-print" href="${tabUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Open ${esc(t.sheet)} &rarr;</a>
         </div>
       `;
@@ -3385,7 +3385,7 @@
         <div class="hbar-row ${f.milestone === m.label ? 'selected' : ''}" data-pmile="${esc(m.label)}">
           <div class="hbar-label" title="${esc(m.label)}">${esc(m.label)}</div>
           <div class="hbar-track"><div class="hbar-fill" style="width:${(m.count / maxC) * 100}%;background:#dc2626;"></div></div>
-          <div class="hbar-val">${fmtInt(m.count)} PINCs<small>${fmtInt(m.lhs)} LHs • ${fmtAreaShort(m.area)} ha</small></div>
+          <div class="hbar-val">${fmtInt(m.count)} PINCs<small>${fmtInt(m.lhs)} LHs • ${fmtAreaShort(m.area)} Has</small></div>
         </div>
       `).join('')}</div>`;
       $$('#chartPincsMilestone .hbar-row').forEach(el => {
@@ -3417,7 +3417,7 @@
         <div class="hbar-row ${f.agency === a.label ? 'selected' : ''}" data-pagency="${esc(a.label)}">
           <div class="hbar-label" title="${esc(a.label)}">${esc(a.label)}</div>
           <div class="hbar-track"><div class="hbar-fill" style="width:${(a.count / maxA) * 100}%;background:#d97706;"></div></div>
-          <div class="hbar-val">${fmtInt(a.count)} PINCs<small>${fmtInt(a.lhs)} LHs • ${fmtAreaShort(a.area)} ha</small></div>
+          <div class="hbar-val">${fmtInt(a.count)} PINCs<small>${fmtInt(a.lhs)} LHs • ${fmtAreaShort(a.area)} Has</small></div>
         </div>
       `).join('')}</div>`;
       $$('#chartPincsAgency .hbar-row').forEach(el => {
@@ -3443,7 +3443,7 @@
 
     const sumLhs = filtered.reduce((s, r) => s + r.lhs, 0);
     const sumArea = filtered.reduce((s, r) => s + r.area, 0);
-    $('#pincsTableMeta').textContent = `Showing ${fmtInt(filtered.length)} PINCs • ${fmtInt(sumLhs)} affected LHs • ${fmtArea(sumArea)} has (live from all 6 provincial Pincs tabs).`;
+    $('#pincsTableMeta').textContent = `Showing ${fmtInt(filtered.length)} PINCs • ${fmtInt(sumLhs)} affected LHs • ${fmtArea(sumArea)} Has (live from all 6 provincial Pincs tabs).`;
 
     $('#tblPincsRegister').innerHTML = `
       <thead>
@@ -3527,12 +3527,12 @@
       <div class="insight-grid">
         <div class="insight-box">
           <strong>Conso Accomplishment vs. NEP</strong>
-          <div class="big">${fmtAreaShort(consoArea)} has</div>
-          <p>${fmtInt(state.conso.length)} LHs consolidated across ${new Set(state.conso.map(r => r.province).filter(Boolean)).size} reporting provinces. NEP Target Area: ${fmtAreaShort(nepArea)} has.</p>
+          <div class="big">${fmtAreaShort(consoArea)} Has</div>
+          <p>${fmtInt(state.conso.length)} LHs consolidated across ${new Set(state.conso.map(r => r.province).filter(Boolean)).size} reporting provinces. NEP Target Area: ${fmtAreaShort(nepArea)} Has.</p>
         </div>
         <div class="insight-box" style="border-left-color:#d97706;">
           <strong>Optool Balance &amp; Quick Wins</strong>
-          <div class="big">${fmtInt(optTotal)} LHs (${fmtAreaShort(optCarp)} has)</div>
+          <div class="big">${fmtInt(optTotal)} LHs (${fmtAreaShort(optCarp)} Has)</div>
           <p>${fmtInt(optWork)} Workable LHs • <strong>${fmtInt(optQuick)} LHs</strong> already at Codes 10–15 (ASP, MOV, COD, LDF, EP/CLOA).</p>
         </div>
         <div class="insight-box" style="border-left-color:#2563eb;">
@@ -4175,7 +4175,7 @@
     $('#btnExportPincsCsv').addEventListener('click', () => {
       const rows = state._lastPincsFiltered || [];
       downloadCSV('DAR_R8_PINCs_Consolidated.csv',
-        ['Province','Milestone','PINCs Encountered','No. of LHs','Area (has.)','Agencies Concerned','Recommended Action','Actions Taken','Source Tab'],
+        ['Province','Milestone','PINCs Encountered','No. of LHs','Area (Has.)','Agencies Concerned','Recommended Action','Actions Taken','Source Tab'],
         rows.map(r => [r.province, r.milestone, r.issue, r.lhs, r.area, r.agencies, r.recommended, r.actionsTaken, r.sourceSheet])
       );
     });
