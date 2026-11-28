@@ -1746,7 +1746,9 @@
           </div>
           <div class="hbar-val">
             <span>${pct === null ? '—' : pct.toFixed(1) + '%'}</span>
-            <small>${fmtMetric(r.accomp, metric)} / ${fmtMetric(r.target, metric)}</small>
+            <small>${metric === 'area'
+              ? `${fmtAreaShort(r.accomp)} / ${fmtAreaShort(r.target)} Has`
+              : `${fmtInt(r.accomp)}/${fmtInt(r.target)} ${metric === 'lhs' ? 'LHs' : 'ARBs'} • ${fmtAreaShort(r.accompArea)} Has`}</small>
           </div>
         </div>
       `;
