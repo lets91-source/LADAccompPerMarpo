@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DAR Region VIII — LAD Accomplishment &amp; Optool Balance Dashboard</title>
+  <link rel="icon" type="image/png" href="dar-logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop no-print"></div>
+
+  <div class="app-shell">
+    <!-- ==================== LEFT SIDEBAR ==================== -->
+    <aside id="sidebar" class="sidebar no-print" aria-label="Sidebar Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-emblem">
+          <img src="dar-logo.png" alt="DAR Eastern Visayas Seal" class="dar-seal-img" />
+        </div>
+        <div class="sidebar-brand-text">
+          <div class="sidebar-kicker">DAR REGION VIII</div>
+          <div class="sidebar-title">LAD &amp; Optool LTS</div>
+        </div>
+        <button id="btnCollapseSidebar" class="sidebar-collapse-btn" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="sidebar-section">
+          <div class="sidebar-section-label">DASHBOARD VIEWS</div>
+          <button class="side-link nav-tab active" data-tab="nep" title="NEP Target vs. Accomplishment">
+            <svg class="side-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span class="side-text">NEP vs. Accomp.</span>
+            <span class="tab-pill" id="pillConsoCount">260</span>
+          </button>
+          <div class="side-sublinks" data-parent-tab="nep">
+            <button class="side-sublink" data-tab="nep" data-jump="#secNepMilestone">Per Milestone</button>
+            <button class="side-sublink" data-tab="nep" data-jump="#secNepMarpo">Per MARPO</button>
+            <button class="side-sublink" data-tab="nep" data-jump="#secNepMunicipality">Per Municipality</button>
+            <button class="side-sublink" data-tab="nep" data-jump="#secNepLedger">Conso Ledger</button>
+          </div>
+
+          <button class="side-link nav-tab" data-tab="optool" title="Optool Balance Analytics">
+            <svg class="side-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+            <span class="side-text">Optool Balance</span>
+            <span class="tab-pill" id="pillOptoolCount">3,111</span>
+          </button>
+          <div class="side-sublinks" data-parent-tab="optool">
+            <button class="side-sublink" data-tab="optool" data-jump="#secOptProvince">Summary per Province</button>
+            <button class="side-sublink" data-tab="optool" data-jump="#secOptStatus">Highest Code &amp; Date</button>
+            <button class="side-sublink" data-tab="optool" data-jump="#secOptLedger">Optool Ledger</button>
+          </div>
+
+          <button class="side-link nav-tab" data-tab="pincs" title="Problems, Issues &amp; Concerns (PINCs)">
+            <svg class="side-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span class="side-text">PINCs (Issues)</span>
+            <span class="tab-pill" id="pillPincsCount">0</span>
+          </button>
+          <div class="side-sublinks" data-parent-tab="pincs">
+            <button class="side-sublink" data-tab="pincs" data-jump="#secPincsProvince">By Province</button>
+            <button class="side-sublink" data-tab="pincs" data-jump="#secPincsBreakdown">Milestone &amp; Agency</button>
+            <button class="side-sublink" data-tab="pincs" data-jump="#secPincsTable">PINCs Register</button>
+          </div>
+
+          <button class="side-link nav-tab" data-tab="executive" title="Dec 2 Executive Brief">
+            <svg class="side-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span class="side-text">Dec 2 Executive Brief</span>
+          </button>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-label">DATA &amp; GOOGLE SHEETS</div>
+          <button id="sideSyncSheets" class="side-link side-action-gold" title="Sync Live from Google Sheets">
+            <svg class="side-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span class="side-text">Sync Google Sheets</span>
+          </button>
+          <button id="btnEditNep" class="side-link" title="Edit NEP Targets">
+            <svg class="side-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+            <span class="side-text">NEP Target Manager</span>
+          </button>
+          <div id="nepZeroBanner" class="sidebar-nep-alert" style="display:none;">
+            <div class="sidebar-nep-title">NEP Targets set to 0</div>
+            <div class="sidebar-nep-desc">Encode targets in the <code>NEP</code> tab or quick-enter here.</div>
+            <div class="sidebar-nep-actions">
+              <button type="button" class="side-mini-btn side-mini-gold" id="btnBannerEditNep">Quick-Enter</button>
+              <a class="side-mini-btn" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/176xL0Hn-y1LeTyPwa7TVDCrm0vQNd5Tj_Vq9E782ZmE/edit#gid=125840710">Open NEP Tab</a>
+            </div>
+          </div>
+          <button id="btnImportCsv" class="side-link" title="Import CSV Exports">
+            <svg class="side-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span class="side-text">Import CSV Files</span>
+          </button>
+          <a id="linkOpenSheet" class="side-link" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/176xL0Hn-y1LeTyPwa7TVDCrm0vQNd5Tj_Vq9E782ZmE/edit" title="Open Google Sheet">
+            <svg class="side-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span class="side-text">Open Google Sheet</span>
+          </a>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-label">REPORTING</div>
+          <button id="sideQuickExportOpt" class="side-link" title="Export Optool Highest Code CSV">
+            <svg class="side-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="side-text">Export Optool CSV</span>
+          </button>
+          <button id="sidePrint" class="side-link" title="Print or Save PDF">
+            <svg class="side-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span class="side-text">Print / Save PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-sync-box">
+          <span id="syncStatusDot" class="status-dot status-ok"></span>
+          <div class="sidebar-sync-meta">
+            <div class="sidebar-sync-label">Live Sheet Link</div>
+            <div id="syncStatusText" class="sidebar-sync-time">Snapshot loaded</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== RIGHT WORKSPACE ==================== -->
+    <div class="workspace-col">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-left">
+            <button id="btnMobileMenu" class="mobile-menu-btn no-print" aria-label="Open menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div class="brand-text">
+              <div class="brand-kicker">DEPARTMENT OF AGRARIAN REFORM • REGION VIII (EASTERN VISAYAS)</div>
+              <h1 id="pageTitle">NEP Target vs. Accomplishment</h1>
+              <div class="brand-sub" id="pageSubtitle">Consolidated per Milestone &amp; MARPO • Source: <strong>Conso</strong> &amp; <strong>NEP(CY2026 Target)</strong></div>
+            </div>
+          </div>
+
+          <div class="topbar-actions no-print">
+            <button id="btnSyncSheets" class="btn btn-gold" title="Fetch latest live data from Google Sheets">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              <span>Sync Sheets</span>
+            </button>
+            <button id="btnPresent" class="btn btn-outline-light" title="Toggle clean presentation view">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <span>Present</span>
+            </button>
+            <button id="btnFullScreenApp" class="btn btn-outline-light" title="Toggle Browser Full Screen (F11)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <span>Full Screen</span>
+            </button>
+            <button id="btnPrint" class="btn btn-white" title="Print or Save Executive PDF">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>Print / PDF</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Toast Banner -->
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <main class="main-container">
+    <!-- ==================== TAB 1: NEP vs ACCOMPLISHMENT ==================== -->
+    <section id="tab-nep" class="tab-panel active">
+      <!-- Frozen Filter Bar + KPI Cards -->
+      <div class="sticky-top-dock">
+        <div class="filter-bar card no-print">
+          <div class="filter-group">
+            <label for="nepProvFilter">Province</label>
+            <select id="nepProvFilter"><option value="ALL">All Provinces</option></select>
+          </div>
+          <div class="filter-group">
+            <label for="nepProgFilter">Program</label>
+            <select id="nepProgFilter"><option value="ALL">All Programs</option></select>
+          </div>
+          <div class="filter-group">
+            <label for="nepMileFilter">Milestone</label>
+            <select id="nepMileFilter"><option value="ALL">All Milestones</option></select>
+          </div>
+          <div class="filter-group">
+            <label for="nepMarpoFilter">MARPO</label>
+            <select id="nepMarpoFilter"><option value="ALL">All MARPOs</option></select>
+          </div>
+          <div class="filter-group filter-group-multi">
+            <label>Remarks (Multi-Select)</label>
+            <div class="multiselect" id="nepRemarksMulti">
+              <button type="button" class="multiselect-trigger" id="nepRemarksTrigger" aria-expanded="false">
+                <span id="nepRemarksTriggerText">All Remarks</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="multiselect-menu" id="nepRemarksMenu">
+                <div class="multiselect-head">
+                  <input type="search" id="nepRemarksSearch" class="multiselect-search" placeholder="Search remarks..." />
+                  <div class="multiselect-presets">
+                    <button type="button" class="ms-chip" data-rpreset="clear">All / Clear</button>
+                    <button type="button" class="ms-chip" data-rpreset="has">With Remarks</button>
+                    <button type="button" class="ms-chip" data-rpreset="blank">Blank Only</button>
+                  </div>
+                </div>
+                <div class="multiselect-list" id="nepRemarksList"></div>
+                <div class="multiselect-foot">
+                  <span id="nepRemarksCountInfo">All remarks shown</span>
+                  <button type="button" class="btn btn-sm btn-primary" id="nepRemarksDone">Done</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="filter-group filter-group-metric">
+            <label>Metric</label>
+            <div class="segmented" id="nepMetricToggle">
+              <button class="seg-btn active" data-metric="area">Area (Has.)</button>
+              <button class="seg-btn" data-metric="lhs">No. of LHs</button>
+              <button class="seg-btn" data-metric="arbs">No. of ARBs</button>
+            </div>
+          </div>
+          <div class="filter-group filter-action">
+            <label>&nbsp;</label>
+            <button id="btnNepReset" class="btn btn-sm btn-outline">Reset</button>
+          </div>
+        </div>
+
+        <!-- 4 Vibrant Gradient KPI Cards -->
+        <div class="kpi-grid-4" id="nepKpiGrid"></div>
+      </div>
+
+      <!-- Row 1: Provincial Performance (Vertical Grouped Bar) + LAD Milestone Summary -->
+      <div class="dash-row-2" id="secNepMilestone">
+        <div class="card card-navy">
+          <div class="navy-header">
+            <div class="navy-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              <span>Provincial Performance</span>
+            </div>
+            <div class="navy-legend">
+              <span class="navy-legend-item"><span class="dot-red"></span>Target</span>
+              <span class="navy-legend-item"><span class="dot-green"></span>Accomplishment</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartProvincialPerf" class="vbar-chart-wrap"></div>
+          </div>
+        </div>
+
+        <div class="card card-navy">
+          <div class="navy-header">
+            <div class="navy-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+              <span>LAD Milestone Summary</span>
+            </div>
+            <button class="btn-navy-ghost no-print" id="btnExportMilestoneCsv">Export CSV</button>
+          </div>
+          <div class="card-body table-body-flush">
+            <div class="table-wrap border-none">
+              <table class="data-table milestone-table" id="tblMilestoneSummary"></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Performance by Province (6 Donut Rings) + Quick Insights -->
+      <div class="dash-row-2 dash-row-bottom">
+        <div class="card card-navy">
+          <div class="navy-header">
+            <div class="navy-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              <span>Performance by Province</span>
+            </div>
+            <div class="header-badges" id="nepDataQualityBadge"></div>
+          </div>
+          <div class="card-body">
+            <div id="provDonutGrid" class="donut-grid-6"></div>
+          </div>
+        </div>
+
+        <div class="card card-navy">
+          <div class="navy-header">
+            <div class="navy-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="#fbbf24" stroke="#fbbf24" stroke-width="1.5"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+              <span>Quick Insights</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="quickInsightsBody" class="insights-layout"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MARPO Performance Section -->
+      <div class="card card-navy section-card-flush" id="secNepMarpo">
+        <div class="navy-header">
+          <div class="navy-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>NEP Target vs. Accomplishment per MARPO</span>
+          </div>
+          <div class="header-controls no-print">
+            <label class="checkbox-light"><input type="checkbox" id="chkIncludeBlankMarpo" checked /> Include Unassigned</label>
+            <div class="segmented segmented-navy" id="marpoViewToggle">
+              <button class="seg-btn active" data-view="list">Ranked Summary</button>
+              <button class="seg-btn" data-view="matrix">MARPO &times; Milestone</button>
+            </div>
+            <button class="btn-navy-ghost" id="btnExportMarpoCsv">Export CSV</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="chartMarpo" class="chart-box" style="margin-bottom:16px;"></div>
+          <div class="table-wrap">
+            <table class="data-table" id="tblMarpoSummary"></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary per Municipality Section -->
+      <div class="card card-navy section-card-flush" id="secNepMunicipality">
+        <div class="navy-header">
+          <div class="navy-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>Summary per Municipality (Conso)</span>
+          </div>
+          <div class="header-controls no-print">
+            <input type="search" id="mcdSummarySearch" class="search-input search-navy" placeholder="Search municipality or province..." />
+            <div class="segmented segmented-navy" id="mcdViewToggle">
+              <button class="seg-btn active" data-view="list">Ranked Summary</button>
+              <button class="seg-btn" data-view="matrix">Municipality &times; Milestone</button>
+            </div>
+            <button class="btn-navy-ghost" id="btnExportMcdCsv">Export CSV</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="chartMunicipality" class="chart-box" style="margin-bottom:16px;"></div>
+          <div class="table-wrap">
+            <table class="data-table" id="tblMunicipalitySummary"></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conso Detailed Records Ledger -->
+      <div class="card card-navy section-card-flush" id="secNepLedger">
+        <div class="navy-header">
+          <div class="navy-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>Consolidated Landholding Records (Conso)</span>
+          </div>
+          <div class="header-controls no-print">
+            <input type="search" id="consoSearch" class="search-input search-navy" placeholder="Search LHID, LO, Title, Municipality, MARPO, Remarks..." />
+            <button class="btn-navy-ghost" id="btnExportConsoCsv">Export CSV</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="card-desc" id="consoLedgerMeta" style="margin:0 0 10px;">Showing filtered landholdings from Conso.</p>
+          <div class="table-wrap table-wrap-ledger">
+            <table class="data-table compact" id="tblConsoLedger"></table>
+          </div>
+          <div class="pagination-bar no-print" id="consoPagination"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: OPTOOL BALANCE ==================== -->
+    <section id="tab-optool" class="tab-panel">
+      <!-- Official OpTool Data As-Of Strip -->
+      <div class="callout callout-emerald" style="margin-bottom:14px;padding:10px 16px;">
+        <div class="callout-content" style="flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="badge badge-green" style="font-size:11.5px;">OFFICIAL DATA CUTOFF</span>
+          <span><strong>Optool Balance</strong> — Downloaded from OpTool as of <strong>November 28, 2026</strong></span>
+        </div>
+        <span class="muted" style="font-size:12px;">Source Tab: <code>OptoolBalance</code></span>
+      </div>
+
+      <!-- Frozen Filter Bar + Optool KPI Strip -->
+      <div class="sticky-top-dock">
+        <div class="filter-bar card no-print">
+          <div class="filter-group">
+            <label for="optProvFilter">Province</label>
+            <select id="optProvFilter"><option value="ALL">All Provinces</option></select>
+          </div>
+          <div class="filter-group">
+            <label for="optMcdFilter">Municipality</label>
+            <select id="optMcdFilter"><option value="ALL">All Municipalities</option></select>
+          </div>
+          <div class="filter-group">
+            <label for="optStageFilter">LAD Stage</label>
+            <select id="optStageFilter">
+              <option value="ALL">All Stages</option>
+              <option value="Pre-Documentation">1. Pre-Doc (1.0 – 2.c)</option>
+              <option value="Survey & ARB ID">2. Survey &amp; ARB ID (3.0 – 4.b.8)</option>
+              <option value="FI & CF Documentation">3. FI &amp; CF Doc (5.0 – 9.0)</option>
+              <option value="Valuation & COD">4. Valuation &amp; COD (10 – 12)</option>
+              <option value="EP/CLOA & Registration">5. EP/CLOA &amp; ROD (13 – 15)</option>
+              <option value="No Status">No Status Recorded</option>
+            </select>
+          </div>
+          <div class="filter-group filter-group-multi">
+            <label>Highest Code (Multi-Select)</label>
+            <div class="multiselect" id="optCodeMulti">
+              <button type="button" class="multiselect-trigger" id="optCodeTrigger" aria-expanded="false">
+                <span id="optCodeTriggerText">All Codes</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="multiselect-menu" id="optCodeMenu">
+                <div class="multiselect-head">
+                  <input type="search" id="optCodeSearch" class="multiselect-search" placeholder="Search code or description..." />
+                  <div class="multiselect-presets">
+                    <button type="button" class="ms-chip" data-preset="clear">All / Clear</button>
+                    <button type="button" class="ms-chip" data-preset="quickwins">Codes 10–15</button>
+                    <button type="button" class="ms-chip" data-preset="ficf">Codes 5.0–9.0</button>
+                    <button type="button" class="ms-chip" data-preset="survey">Codes 3.0–4.b.8</button>
+                  </div>
+                </div>
+                <div class="multiselect-list" id="optCodeList"></div>
+                <div class="multiselect-foot">
+                  <span id="optCodeCountInfo">All codes shown</span>
+                  <button type="button" class="btn btn-sm btn-primary" id="optCodeDone">Done</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="filter-group">
+            <label for="optProbFilter">Workability</label>
+            <select id="optProbFilter">
+              <option value="ALL">All LHs</option>
+              <option value="0">Workable Only (0)</option>
+              <option value="1">Problematic Only (1)</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="optYearFilter">Highest Code Year</label>
+            <select id="optYearFilter"><option value="ALL">All Years</option></select>
+          </div>
+          <div class="filter-group filter-group-metric">
+            <label>Chart Metric</label>
+            <div class="segmented" id="optMetricToggle">
+              <button class="seg-btn active" data-metric="lhs">No. of LHs</button>
+              <button class="seg-btn" data-metric="carpable">CARPable (Has.)</button>
+              <button class="seg-btn" data-metric="totalArea">Area per Title</button>
+            </div>
+          </div>
+          <div class="filter-group filter-action">
+            <label>&nbsp;</label>
+            <button id="btnOptReset" class="btn btn-sm btn-outline">Reset</button>
+          </div>
+        </div>
+
+        <!-- Optool KPI Strip -->
+        <div class="kpi-grid" id="optKpiGrid"></div>
+      </div>
+
+      <!-- Stage Pipeline Strip -->
+      <div class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2>LAD Pipeline Distribution by Stage (Deduplicated by Highest Code)</h2>
+            <p class="card-desc">Every multi-status record in <code>OptoolBalance</code> is assigned once to its <strong>Highest LAD Code</strong> &amp; corresponding <strong>Date</strong>. Click any stage to filter.</p>
+          </div>
+          <div class="header-badges" id="optDedupeBadge"></div>
+        </div>
+        <div id="optStageBar" class="stage-pipeline"></div>
+      </div>
+
+      <!-- Summary per Province: Chart + Table -->
+      <div class="card section-card" id="secOptProvince">
+        <div class="card-header">
+          <div>
+            <h2>Optool Balance Summary per Province</h2>
+            <p class="card-desc">Total LHs, Area breakdown, Workable vs. Problematic split, plus Highest Code &amp; Latest Date reached per province. Click any row or bar to filter.</p>
+          </div>
+          <button class="btn btn-sm btn-outline no-print" id="btnExportOptProvCsv">Export Province Summary CSV</button>
+        </div>
+        <div class="grid-prov-split">
+          <div id="chartOptProvince" class="chart-box"></div>
+          <div class="table-wrap">
+            <table class="data-table" id="tblOptProvince"></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary per Current Status (Highest Code & Date) -->
+      <div class="card section-card" id="secOptStatus">
+        <div class="card-header">
+          <div>
+            <h2>Optool Balance Summary per Current Status (Highest Code &amp; Date)</h2>
+            <p class="card-desc">Ordered sequentially from Code <code>1.0</code> through Code <code>15</code> with earliest/latest activity dates.</p>
+          </div>
+          <div class="header-controls no-print">
+            <div class="segmented" id="optStatusViewToggle">
+              <button class="seg-btn active" data-view="summary">Status Summary</button>
+              <button class="seg-btn" data-view="crosstab">Province &times; Code Matrix</button>
+            </div>
+            <button class="btn btn-sm btn-outline" id="btnExportOptStatusCsv">Export Status Summary CSV</button>
+          </div>
+        </div>
+        <div id="chartOptStatus" class="chart-box" style="margin-bottom: 18px;"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="tblOptStatus"></table>
+        </div>
+      </div>
+
+      <!-- Detailed Optool Balance Records with Computed Highest Code & Date -->
+      <div class="card section-card" id="secOptLedger">
+        <div class="card-header">
+          <div>
+            <h2>Optool Balance Landholdings — Parsed Highest Code &amp; Date</h2>
+            <p class="card-desc" id="optLedgerMeta">Showing filtered landholdings with extracted Highest Code and Date.</p>
+          </div>
+          <div class="header-controls no-print">
+            <input type="search" id="optSearch" class="search-input" placeholder="Search LHID, LO Name, Title, Municipality, Code..." />
+            <button class="btn btn-sm btn-primary" id="btnExportOptFullCsv">Export Full Highest-Code CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap table-wrap-ledger">
+          <table class="data-table compact" id="tblOptLedger"></table>
+        </div>
+        <div class="pagination-bar no-print" id="optPagination"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PINCs (PROBLEMS, ISSUES & CONCERNS) ==================== -->
+    <section id="tab-pincs" class="tab-panel">
+      <!-- Frozen Filter Bar + PINCs KPI Cards -->
+      <div class="sticky-top-dock">
+        <div class="filter-bar card no-print">
+          <div class="filter-group">
+            <label for="pincsProvFilter">Province</label>
+            <select id="pincsProvFilter"><option value="ALL">All Provinces</option></select>
+          </div>
+          <div class="filter-group">
+            <label for="pincsMileFilter">Milestone</label>
+            <select id="pincsMileFilter"><option value="ALL">All Milestones</option></select>
+          </div>
+          <div class="filter-group">
+            <label for="pincsAgencyFilter">Agency Concerned</label>
+            <select id="pincsAgencyFilter"><option value="ALL">All Agencies</option></select>
+          </div>
+          <div class="filter-group">
+            <label for="pincsStatusFilter">Action Status</label>
+            <select id="pincsStatusFilter">
+              <option value="ALL">All PINCs</option>
+              <option value="WITH_ACTION">With Action Taken</option>
+              <option value="PENDING">Pending Action</option>
+            </select>
+          </div>
+          <div class="filter-group filter-action">
+            <label>&nbsp;</label>
+            <button id="btnPincsReset" class="btn btn-sm btn-outline">Reset</button>
+          </div>
+        </div>
+
+        <!-- 4 Vibrant Gradient KPI Cards -->
+        <div class="kpi-grid-4" id="pincsKpiGrid"></div>
+      </div>
+
+      <!-- 6 Provincial PINCs Tabs Status -->
+      <div class="card card-navy section-card-flush" id="secPincsProvince">
+        <div class="navy-header">
+          <div class="navy-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span>PINCs Summary per Province (Consolidated from 6 Provincial PINCs Tabs)</span>
+          </div>
+          <button class="btn-navy-ghost no-print" id="btnPincsSyncQuick">Refresh PINCs</button>
+        </div>
+        <div class="card-body">
+          <div class="province-strip" id="pincsProvinceStrip"></div>
+        </div>
+      </div>
+
+      <!-- Breakdown Charts: By Milestone + By Agency Concerned -->
+      <div class="dash-row-2" id="secPincsBreakdown">
+        <div class="card card-navy">
+          <div class="navy-header">
+            <div class="navy-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+              <span>PINCs by Milestone</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartPincsMilestone" class="chart-box"></div>
+          </div>
+        </div>
+
+        <div class="card card-navy">
+          <div class="navy-header">
+            <div class="navy-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+              <span>PINCs by Agency Concerned</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartPincsAgency" class="chart-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Consolidated PINCs Register Table -->
+      <div class="card card-navy section-card-flush" id="secPincsTable">
+        <div class="navy-header">
+          <div class="navy-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>Consolidated PINCs Register</span>
+          </div>
+          <div class="header-controls no-print">
+            <input type="search" id="pincsSearch" class="search-input search-navy" placeholder="Search PINCs, agency, action, province..." />
+            <button class="btn-navy-ghost" id="btnExportPincsCsv">Export PINCs CSV</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="card-desc" id="pincsTableMeta" style="margin:0 0 10px;">Live consolidated from Pincs(Esamar), Pincs(Leyte), Pincs(Nsamar), Pincs(Samar), Pincs(So.Leyte), and Pincs(Biliran).</p>
+          <div class="table-wrap">
+            <table class="data-table compact" id="tblPincsRegister"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: DEC 2 EXECUTIVE BRIEF ==================== -->
+    <section id="tab-executive" class="tab-panel">
+      <div class="card exec-brief">
+        <div class="exec-header">
+          <div style="display:flex;align-items:center;gap:14px;">
+            <img src="dar-logo.png" alt="DAR Eastern Visayas Seal" class="dar-seal-exec" />
+            <div>
+              <div class="exec-kicker">EXECUTIVE BRIEFING • DECEMBER 2 REPORT</div>
+              <h2>DAR Region VIII — LAD Accomplishment &amp; Optool Balance Summary</h2>
+              <p class="card-desc" id="execDateLine">Prepared from Google Sheets live dataset</p>
+            </div>
+          </div>
+          <button class="btn btn-primary no-print" id="btnExecPrint">Print / Save as PDF</button>
+        </div>
+        <div id="execBody"></div>
+      </div>
+    </section>
+      </main>
+    </div> <!-- /.workspace-col -->
+  </div> <!-- /.app-shell -->
+
+  <!-- ==================== MODAL: NEP TARGET EDITOR ==================== -->
+  <div id="modalNep" class="modal-overlay no-print" aria-hidden="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3>NEP Target Manager</h3>
+          <p class="card-desc">Edit NEP targets below for instant dashboard updates, then export/copy to paste into your Google Sheet's <code>NEP</code> tab.</p>
+        </div>
+        <button class="modal-close" data-close="modalNep">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-toolbar">
+          <button class="btn btn-sm btn-primary" id="btnAddNepRow">+ Add Target Row</button>
+          <button class="btn btn-sm btn-outline" id="btnCopyNepTsv">Copy for Google Sheets (TSV)</button>
+          <button class="btn btn-sm btn-outline" id="btnDownloadNepCsv">Download NEP CSV</button>
+          <button class="btn btn-sm btn-outline" id="btnResetNepLocal">Reset to Sheet Snapshot</button>
+        </div>
+        <div class="table-wrap" style="max-height: 52vh; overflow:auto;">
+          <table class="data-table compact" id="tblNepEditor"></table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="modalNep">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveNepModal">Apply Targets to Dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CSV IMPORT ==================== -->
+  <div id="modalImport" class="modal-overlay no-print" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3>Import CSV Exports from Google Sheets</h3>
+          <p class="card-desc">Use this anytime if your Google Sheet is set to Private or you are working completely offline.</p>
+        </div>
+        <button class="modal-close" data-close="modalImport">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="upload-grid">
+          <div class="upload-box">
+            <label for="fileConso"><strong>1. Conso Sheet (.csv)</strong></label>
+            <p class="muted">File &rarr; Download &rarr; CSV from the <code>Conso</code> tab</p>
+            <input type="file" id="fileConso" accept=".csv" />
+          </div>
+          <div class="upload-box">
+            <label for="fileNep"><strong>2. NEP Target Sheet (.csv)</strong></label>
+            <p class="muted">File &rarr; Download &rarr; CSV from the <code>NEP</code> tab</p>
+            <input type="file" id="fileNep" accept=".csv" />
+          </div>
+          <div class="upload-box">
+            <label for="fileOptool"><strong>3. OptoolBalance Sheet (.csv)</strong></label>
+            <p class="muted">File &rarr; Download &rarr; CSV from the <code>OptoolBalance</code> tab</p>
+            <input type="file" id="fileOptool" accept=".csv" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="modalImport">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MARPO DRILLDOWN ==================== -->
+  <div id="modalDrill" class="modal-overlay no-print" aria-hidden="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="drillTitle">Landholding Details</h3>
+          <p class="card-desc" id="drillSub"></p>
+        </div>
+        <button class="modal-close" data-close="modalDrill">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="table-wrap" style="max-height: 60vh; overflow:auto;">
+          <table class="data-table compact" id="tblDrill"></table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="modalDrill">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Dock for Full-Screen All-Reports Mode -->
+  <div id="fsDock" class="fs-dock no-print" aria-label="Full Screen Report Controls">
+    <button class="fs-dock-btn active" data-fs-tab="nep">1. Milestone &amp; MARPO</button>
+    <button class="fs-dock-btn" data-fs-tab="optool">2. Optool Balance</button>
+    <button class="fs-dock-btn" data-fs-tab="pincs">3. PINCs</button>
+    <button class="fs-dock-btn" data-fs-tab="executive">4. Executive Brief</button>
+    <span class="fs-dock-sep"></span>
+    <button class="fs-dock-btn" id="fsDockPrint">Print / PDF</button>
+    <button class="fs-dock-btn fs-dock-exit" id="fsDockExit">&times; Exit Full Screen</button>
+  </div>
+
+  <!-- Interactive Floating Tooltip -->
+  <div id="chartTooltip" class="chart-tooltip" style="display:none;"></div>
+
+  <!-- Embedded Snapshot (loads instantly offline!) -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
