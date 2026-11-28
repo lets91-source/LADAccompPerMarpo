@@ -169,6 +169,9 @@
       marpoView: 'list',
       mcdView: 'list',
       mcdSearch: '',
+      mcdStatus: 'ALL',
+      mcdMarpoTag: 'ALL',
+      mcdSort: 'accomp_desc',
       search: '',
       page: 1,
       pageSize: 25
@@ -1956,12 +1959,50 @@
     });
   }
 
+  function getFilteredSortedMcdRows(rows) {
+    const f = state.nepFilters;
+    const q = (f.mcdSearch || '').trim().toLowerCase();
+    let list = rows.filter(r => {
+      if (q && !`${r.mcd} ${r.province} ${Array.from(r.marpos).join(' ')}`.toLowerCase().includes(q)) return false;
+      const pct = r.target > 0 ? (r.accomp / r.target) * 100 : (r.accomp > 0 ? 100 : 0);
+      const bal = Math.max(0, r.target - r.accomp);
+      if (f.mcdStatus === 'DONE' && !(r.target > 0 && r.accomp >= r.target)) return false;
+      if (f.mcdStatus === 'IN_PROGRESS' && !(pct > 0 && pct < 100)) return false;
+      if (f.mcdStatus === 'ZERO' && r.accomp > 0) return false;
+      if (f.mcdStatus === 'HAS_BALANCE' && bal <= 0) return false;
+      if (f.mcdMarpoTag === 'ASSIGNED' && r.marpos.size === 0) return false;
+      if (f.mcdMarpoTag === 'UNASSIGNED' && r.marpos.size > 0) return false;
+      return true;
+    });
+
+    const sortKey = f.mcdSort || 'accomp_desc';
+    const [col, dir] = sortKey.split('_');
+    const mult = dir === 'asc' ? 1 : -1;
+    list = list.slice().sort((a, b) => {
+      if (col === 'mcd') return mult * a.mcd.localeCompare(b.mcd);
+      if (col === 'marpos') return mult * (a.marpos.size - b.marpos.size);
+      if (col === 'target') return mult * (a.target - b.target);
+      if (col === 'accomp') return mult * (a.accomp - b.accomp);
+      if (col === 'balance') return mult * (Math.max(0, a.target - a.accomp) - Math.max(0, b.target - b.accomp));
+      if (col === 'pct') {
+        const pa = a.target > 0 ? a.accomp / a.target : -1;
+        const pb = b.target > 0 ? b.accomp / b.target : -1;
+        return mult * (pa - pb);
+      }
+      if (col === 'lhs') return mult * (a.accompLHs - b.accompLHs);
+      return b.accomp - a.accomp;
+    });
+    return list;
+  }
+
   function renderMunicipalityTable(rows, metric) {
     const tbl = $('#tblMunicipalitySummary');
     if (!tbl) return;
-    const q = (state.nepFilters.mcdSearch || '').trim().toLowerCase();
-    const filtered = q ? rows.filter(r => `${r.mcd} ${r.province} ${Array.from(r.marpos).join(' ')}`.toLowerCase().includes(q)) : rows;
+    const filtered = getFilteredSortedMcdRows(rows);
     state._lastMcdFiltered = filtered;
+    const [curSortCol, curSortDir] = (state.nepFilters.mcdSort || 'accomp_desc').split('_');
+    const sortIcon = (col) => curSortCol === col ? (curSortDir === 'asc' ? '&#9650;' : '&#9660;') : '&#8645;';
+    const sortCls = (col) => `sortable ${curSortCol === col ? 'sort-active' : ''}`;
 
     if (state.nepFilters.mcdView === 'matrix') {
       const cols = [...OFFICIAL_MILESTONES, '(UNSPECIFIED)'].filter(mk =>
@@ -2023,13 +2064,13 @@
       <thead>
         <tr>
           <th style="width:44px;">#</th>
-          <th>Municipality</th>
-          <th>MARPOs</th>
-          <th class="num">Target</th>
-          <th class="num">Accomplished</th>
-          <th class="num">Balance</th>
-          <th class="num">Progress</th>
-          <th class="num">LHs (Done / Total)</th>
+          <th class="${sortCls('mcd')}" data-sort="mcd">Municipality <span class="sort-ind">${sortIcon('mcd')}</span></th>
+          <th class="${sortCls('marpos')}" data-sort="marpos">MARPOs <span class="sort-ind">${sortIcon('marpos')}</span></th>
+          <th class="num ${sortCls('target')}" data-sort="target">Target <span class="sort-ind">${sortIcon('target')}</span></th>
+          <th class="num ${sortCls('accomp')}" data-sort="accomp">Accomplished <span class="sort-ind">${sortIcon('accomp')}</span></th>
+          <th class="num ${sortCls('balance')}" data-sort="balance">Balance <span class="sort-ind">${sortIcon('balance')}</span></th>
+          <th class="num ${sortCls('pct')}" data-sort="pct">Progress <span class="sort-ind">${sortIcon('pct')}</span></th>
+          <th class="num ${sortCls('lhs')}" data-sort="lhs">LHs (Done / Total) <span class="sort-ind">${sortIcon('lhs')}</span></th>
           <th class="no-print" style="width:86px;">Details</th>
         </tr>
       </thead>
@@ -2080,6 +2121,19 @@
         </tr>
       </tfoot>` : ''}
     `;
+
+    $$('#tblMunicipalitySummary th.sortable').forEach(th => {
+      th.addEventListener('click', () => {
+        const col = th.dataset.sort;
+        const [prevCol, prevDir] = (state.nepFilters.mcdSort || 'accomp_desc').split('_');
+        const nextDir = (prevCol === col && prevDir === 'desc') ? 'asc' : (prevCol === col && prevDir === 'asc' ? 'desc' : (col === 'mcd' ? 'asc' : 'desc'));
+        state.nepFilters.mcdSort = `${col}_${nextDir}`;
+        if ($('#mcdSortBy') && Array.from($('#mcdSortBy').options).some(o => o.value === state.nepFilters.mcdSort)) {
+          $('#mcdSortBy').value = state.nepFilters.mcdSort;
+        }
+        renderMunicipalityTable(rows, metric);
+      });
+    });
 
     $$('#tblMunicipalitySummary .btn-mcd-drill').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -3601,6 +3655,34 @@
     if ($('#mcdSummarySearch')) {
       $('#mcdSummarySearch').addEventListener('input', e => {
         state.nepFilters.mcdSearch = e.target.value;
+        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
+      });
+    }
+    if ($('#mcdStatusFilter')) {
+      $('#mcdStatusFilter').addEventListener('change', e => {
+        state.nepFilters.mcdStatus = e.target.value;
+        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
+      });
+    }
+    if ($('#mcdMarpoTagFilter')) {
+      $('#mcdMarpoTagFilter').addEventListener('change', e => {
+        state.nepFilters.mcdMarpoTag = e.target.value;
+        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
+      });
+    }
+    if ($('#mcdSortBy')) {
+      $('#mcdSortBy').addEventListener('change', e => {
+        state.nepFilters.mcdSort = e.target.value;
+        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
+      });
+    }
+    if ($('#btnMcdFilterReset')) {
+      $('#btnMcdFilterReset').addEventListener('click', () => {
+        Object.assign(state.nepFilters, { mcdSearch: '', mcdStatus: 'ALL', mcdMarpoTag: 'ALL', mcdSort: 'accomp_desc' });
+        if ($('#mcdSummarySearch')) $('#mcdSummarySearch').value = '';
+        if ($('#mcdStatusFilter')) $('#mcdStatusFilter').value = 'ALL';
+        if ($('#mcdMarpoTagFilter')) $('#mcdMarpoTagFilter').value = 'ALL';
+        if ($('#mcdSortBy')) $('#mcdSortBy').value = 'accomp_desc';
         renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
       });
     }
