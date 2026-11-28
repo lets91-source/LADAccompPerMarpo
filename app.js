@@ -92,10 +92,13 @@
     'LAND VALUATION',
     'EP/CLOA REGISTRATION',
     'EP/CLOA DISTRIBUTED',
-    'ARB INSTALLATION',
-    'INSTALLATION OF UNINSTALLED ARBs',
     'LEASEHOLD'
   ];
+
+  const EXCLUDED_MILESTONES = new Set([
+    'ARB INSTALLATION',
+    'INSTALLATION OF UNINSTALLED ARBS'
+  ]);
 
   const OFFICIAL_PROGRAMS = [
     'REGULAR LAD',
@@ -766,10 +769,10 @@
     if (f.program !== 'ALL' && !progs.includes(f.program)) f.program = 'ALL';
     fillSelect('#nepProgFilter', progs, progs.length ? 'All Programs' : 'No Programs', f.program);
 
-    // 2. Milestones owned by selected Province (+ Program) — exclude Program names like REGULAR LAD
+    // 2. Milestones owned by selected Province (+ Program) — exclude Program names and removed milestones
     const isValidMilestone = (m) => {
       const v = String(m || '').trim().toUpperCase();
-      return Boolean(v) && !OFFICIAL_PROGRAMS.includes(v);
+      return Boolean(v) && !OFFICIAL_PROGRAMS.includes(v) && !EXCLUDED_MILESTONES.has(v);
     };
     const progConso = f.program === 'ALL' ? provConso : provConso.filter(r => r.program === f.program);
     const progNep = f.program === 'ALL' ? provNep : provNep.filter(r => r.program === f.program);
@@ -1139,9 +1142,7 @@
       'LAND VALUATION',
       'EP/CLOA REGISTRATION',
       'EP/CLOA DISTRIBUTED',
-      'LEASEHOLD',
-      'ARB INSTALLATION',
-      'INSTALLATION OF UNINSTALLED ARBs'
+      'LEASEHOLD'
     ];
     const mileMap = new Map();
     DISPLAY_MILESTONE_ORDER.forEach(m => mileMap.set(m, {
@@ -1446,7 +1447,10 @@
     const selData = selectedProv !== 'ALL' ? provMap.get(selectedProv) : null;
 
     const topProv = provPerf.slice().sort((a, b) => b.target - a.target || b.accomp - a.accomp)[0];
-    const trackedMiles = mileRows.filter(m => m.milestone !== '(UNSPECIFIED)' && !OFFICIAL_PROGRAMS.includes(m.milestone));
+    const trackedMiles = mileRows.filter(m => {
+      const k = String(m.milestone || '').trim().toUpperCase();
+      return k && k !== '(UNSPECIFIED)' && !OFFICIAL_PROGRAMS.includes(k) && !EXCLUDED_MILESTONES.has(k);
+    });
     const onTrackCount = trackedMiles.filter(m => m.target > 0 && (m.accomp / m.target) * 100 >= 70).length;
     const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
 
@@ -1572,10 +1576,11 @@
     const unitHdr = metric === 'area' ? '(Has)' : metric === 'lhs' ? '(LHs)' : '(ARBs)';
     const fmtCell = (v) => metric === 'area' ? fmtAreaShort(v) : fmtInt(v);
 
-    // Keep official LAD milestones cleanly visible; exclude Program names (e.g. REGULAR LAD) and untagged rows
-    const visibleRows = rows.filter(r =>
-      r.milestone !== '(UNSPECIFIED)' && !OFFICIAL_PROGRAMS.includes(String(r.milestone || '').trim().toUpperCase())
-    );
+    // Keep official LAD milestones cleanly visible; exclude Program names, removed milestones, and untagged rows
+    const visibleRows = rows.filter(r => {
+      const k = String(r.milestone || '').trim().toUpperCase();
+      return k && k !== '(UNSPECIFIED)' && !OFFICIAL_PROGRAMS.includes(k) && !EXCLUDED_MILESTONES.has(k);
+    });
     state._lastMileRows = visibleRows;
 
     const totTarget = visibleRows.reduce((s, r) => s + r.target, 0);
