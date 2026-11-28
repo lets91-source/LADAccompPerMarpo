@@ -766,13 +766,17 @@
     if (f.program !== 'ALL' && !progs.includes(f.program)) f.program = 'ALL';
     fillSelect('#nepProgFilter', progs, progs.length ? 'All Programs' : 'No Programs', f.program);
 
-    // 2. Milestones owned by selected Province (+ Program)
+    // 2. Milestones owned by selected Province (+ Program) — exclude Program names like REGULAR LAD
+    const isValidMilestone = (m) => {
+      const v = String(m || '').trim().toUpperCase();
+      return Boolean(v) && !OFFICIAL_PROGRAMS.includes(v);
+    };
     const progConso = f.program === 'ALL' ? provConso : provConso.filter(r => r.program === f.program);
     const progNep = f.program === 'ALL' ? provNep : provNep.filter(r => r.program === f.program);
     const mileSet = new Set();
     if (prov === 'ALL' && f.program === 'ALL') OFFICIAL_MILESTONES.forEach(m => mileSet.add(m));
-    progConso.forEach(r => { if (r.milestone) mileSet.add(r.milestone); });
-    progNep.forEach(r => { if (r.milestone) mileSet.add(r.milestone); });
+    progConso.forEach(r => { if (isValidMilestone(r.milestone)) mileSet.add(r.milestone); });
+    progNep.forEach(r => { if (isValidMilestone(r.milestone)) mileSet.add(r.milestone); });
     const miles = Array.from(mileSet).sort((a, b) => {
       const ia = OFFICIAL_MILESTONES.indexOf(a);
       const ib = OFFICIAL_MILESTONES.indexOf(b);
@@ -1442,7 +1446,7 @@
     const selData = selectedProv !== 'ALL' ? provMap.get(selectedProv) : null;
 
     const topProv = provPerf.slice().sort((a, b) => b.target - a.target || b.accomp - a.accomp)[0];
-    const trackedMiles = mileRows.filter(m => m.milestone !== '(UNSPECIFIED)');
+    const trackedMiles = mileRows.filter(m => m.milestone !== '(UNSPECIFIED)' && !OFFICIAL_PROGRAMS.includes(m.milestone));
     const onTrackCount = trackedMiles.filter(m => m.target > 0 && (m.accomp / m.target) * 100 >= 70).length;
     const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
 
@@ -1568,8 +1572,10 @@
     const unitHdr = metric === 'area' ? '(Has)' : metric === 'lhs' ? '(LHs)' : '(ARBs)';
     const fmtCell = (v) => metric === 'area' ? fmtAreaShort(v) : fmtInt(v);
 
-    // Keep official rows cleanly visible; only show (UNSPECIFIED) if it has records
-    const visibleRows = rows.filter(r => r.milestone !== '(UNSPECIFIED)' || r.accomp > 0 || r.accompLHs > 0);
+    // Keep official LAD milestones cleanly visible; exclude Program names (e.g. REGULAR LAD) and untagged rows
+    const visibleRows = rows.filter(r =>
+      r.milestone !== '(UNSPECIFIED)' && !OFFICIAL_PROGRAMS.includes(String(r.milestone || '').trim().toUpperCase())
+    );
     state._lastMileRows = visibleRows;
 
     const totTarget = visibleRows.reduce((s, r) => s + r.target, 0);
