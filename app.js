@@ -23,7 +23,7 @@
     'Pincs(So.Leyte)': '10004583'
   };
   const STORAGE_NEP_KEY = 'dar_r8_nep_overrides_v1';
-  const STORAGE_CACHE_KEY = 'dar_r8_synced_cache_v3';
+  const STORAGE_CACHE_KEY = 'dar_r8_synced_cache_v4';
 
   const OFFICIAL_PROVINCES = [
     'BILIRAN',
@@ -643,12 +643,13 @@
     }
   }
 
-  // Fetch unfiltered CSV via local server proxy on localhost (ignores Google Sheets Basic Filters!),
-  // and use direct JSONP gviz on GitHub Pages / static hosts (zero 404s)
-  async function fetchSheetUnfiltered(sheetName) {
+  // Fetch unfiltered CSV via /api/sheet (works on BOTH Vercel serverless AND localhost server.js —
+  // completely ignores all active Google Sheets Basic Filters!).
+  // For OptoolBalance, NEVER fall back to gviz (which obeys Google Sheets filters and can hide rows!).
+  async function fetchSheetUnfiltered(sheetName, opts) {
     const gid = SHEET_GIDS[sheetName];
-    const isLocalHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-    if (gid && isLocalHost) {
+    const allowGvizFallback = !(opts && opts.noGvizFallback);
+    if (gid && location.protocol.startsWith('http')) {
       try {
         const resp = await fetch(`/api/sheet?gid=${encodeURIComponent(gid)}&_t=${Date.now()}`, { cache: 'no-store' });
         if (resp.ok) {
@@ -658,9 +659,10 @@
           }
         }
       } catch (_) {
-        // Fall through to direct gviz fallback
+        // Fall through only if gviz fallback is allowed
       }
     }
+    if (!allowGvizFallback) return null;
     return fetchGvizSheet(sheetName);
   }
 
@@ -674,12 +676,13 @@
       const [consoRows, nepRows, optRows, ...pincsRawList] = await Promise.all([
         fetchSheetUnfiltered('Conso'),
         fetchSheetUnfiltered('NEP(CY2026 Target)'),
-        fetchSheetUnfiltered('OptoolBalance'),
+        // OptoolBalance ONLY accepts unfiltered /api/sheet CSV — never filtered gviz!
+        fetchSheetUnfiltered('OptoolBalance', { noGvizFallback: true }),
         ...PINCS_TABS.map(t => fetchSheetUnfiltered(t.sheet).catch(() => []))
       ]);
       const parsedConso = parseConsoRows(consoRows);
       const parsedNep = parseNepRows(nepRows);
-      const parsedOpt = parseOptoolRows(optRows);
+      const parsedOpt = optRows ? parseOptoolRows(optRows) : null;
       const parsedPincs = [];
       PINCS_TABS.forEach((t, idx) => {
         parsedPincs.push(...parsePincsRows(pincsRawList[idx] || [], t.province, t.sheet));
@@ -687,7 +690,10 @@
 
       state.conso = parsedConso.data;
       state.meta.consoPlaceholders = parsedConso.placeholders;
-      state.optool = parsedOpt;
+      // Only update OptoolBalance from unfiltered CSV export; otherwise preserve full Nov 28 snapshot (3,111 LHs)
+      if (parsedOpt && parsedOpt.length > 0) {
+        state.optool = parsedOpt;
+      }
       state.pincs = parsedPincs;
 
       // On silent auto-sync, preserve local in-app NEP edits if Google Sheet NEP still totals 0
