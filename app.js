@@ -1047,7 +1047,7 @@
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
         </div>
         <div class="kpi-hero-meta">
-          <div class="kpi-hero-label">${isMarpoScoped ? 'MARPO NEP Target' : 'Regional Target'}</div>
+          <div class="kpi-hero-label">${isMarpoScoped ? 'MARPO Downloaded Target' : 'Regional Target'}</div>
           <div class="kpi-hero-sub">${esc(scopeLabel)}</div>
           <div class="kpi-hero-val">${fmtUnitVal(targetVal, metric)}</div>
         </div>
@@ -1694,7 +1694,7 @@
     const legend = `
       <div class="chart-legend">
         <span class="legend-item"><span class="legend-swatch" style="background:linear-gradient(90deg,#eab308,#16a34a);"></span>Top 5 Performers (Ribbon Highlight)</span>
-        <span class="legend-item"><span class="legend-swatch" style="background:#dc2626;"></span>NEP Target</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#dc2626;"></span>Downloaded Target</span>
         <span class="legend-item"><span class="legend-swatch" style="background:#166534;"></span>Accomplishment</span>
         <span class="legend-item"><span class="legend-swatch" style="background:#94a3b8;"></span>Unassigned / Blank MARPO</span>
         <span class="muted" style="margin-left:auto;font-size:11.5px;font-weight:600;">${scopeNote}</span>
@@ -1748,7 +1748,7 @@
     box.innerHTML = legend + `<div class="hbar-list">${list}</div>`;
     $$('#chartMarpo .hbar-row').forEach((el, idx) => {
       const r = top[idx];
-      bindTooltip(el, `<strong>${esc(r.marpo)}</strong><br>Province: ${esc(Array.from(r.provinces).join(', ') || '—')}<br>NEP Target: ${fmtMetric(r.target, metric)}<br>Accomplishment: ${fmtAreaShort(r.accompArea)} Has (${fmtInt(r.accompLHs)} LHs, ${fmtInt(r.accompARBs)} ARBs)`);
+      bindTooltip(el, `<strong>${esc(r.marpo)}</strong><br>Province: ${esc(Array.from(r.provinces).join(', ') || '—')}<br>Downloaded Target: ${fmtMetric(r.target, metric)}<br>Accomplishment: ${fmtAreaShort(r.accompArea)} Has (${fmtInt(r.accompLHs)} LHs, ${fmtInt(r.accompARBs)} ARBs)`);
       el.addEventListener('click', () => {
         const mp = el.dataset.marpo;
         state.nepFilters.marpo = state.nepFilters.marpo === mp ? 'ALL' : mp;
@@ -1774,7 +1774,7 @@
             <th>Province</th>
             ${cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}
             <th class="num">Total Accomp.</th>
-            <th class="num">NEP Target</th>
+            <th class="num">Downloaded Target</th>
           </tr>
         </thead>
         <tbody>
@@ -1809,7 +1809,7 @@
           <th>MARPO</th>
           <th>Province</th>
           <th>Municipalities</th>
-          <th class="num">NEP Target</th>
+          <th class="num">Downloaded Target</th>
           <th class="num">Accomplishment</th>
           <th class="num">% Accomp.</th>
           <th class="num">LHs</th>
@@ -4308,7 +4308,7 @@
     $('#btnExportMarpoCsv').addEventListener('click', () => {
       const rows = state._lastMarpoRows || [];
       downloadCSV('DAR_R8_MARPO_Summary.csv',
-        ['MARPO','Provinces','Municipalities','NEP Target Area','Accomp Area','NEP Target LHs','Accomp LHs','NEP Target ARBs','Accomp ARBs'],
+        ['MARPO','Provinces','Municipalities','Downloaded Target Area','Accomp Area','Downloaded Target LHs','Accomp LHs','Downloaded Target ARBs','Accomp ARBs'],
         rows.map(r => [r.marpo, Array.from(r.provinces).join('; '), Array.from(r.mcds).join('; '), r.targetArea, r.accompArea, r.targetLHs, r.accompLHs, r.targetARBs, r.accompARBs])
       );
     });
