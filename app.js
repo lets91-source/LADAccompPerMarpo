@@ -1233,7 +1233,13 @@
       .sort((a, b) => {
         if (a.marpo === '(UNASSIGNED / BLANK)') return 1;
         if (b.marpo === '(UNASSIGNED / BLANK)') return -1;
-        return b.accomp - a.accomp || b.target - a.target;
+        const pctA = a.target > 0 ? (a.accomp / a.target) * 100 : -1;
+        const pctB = b.target > 0 ? (b.accomp / b.target) * 100 : -1;
+        if (Math.abs(pctB - pctA) > 1e-9) return pctB - pctA;
+        if (Math.abs(b.accomp - a.accomp) > 1e-9) return b.accomp - a.accomp;
+        if (Math.abs(b.accompArea - a.accompArea) > 1e-9) return b.accompArea - a.accompArea;
+        if (Math.abs(b.target - a.target) > 1e-9) return b.target - a.target;
+        return a.marpo.localeCompare(b.marpo);
       });
 
     renderMarpoChart(marpoRows, metric);
@@ -1689,8 +1695,8 @@
     const maxVal = Math.max(1, ...scaleSource.map(r => Math.max(r.target, r.accomp)));
     const provLabel = PROVINCE_DISPLAY[state.nepFilters.province] || state.nepFilters.province;
     const scopeNote = provSelected
-      ? `Showing all ${fmtInt(top.length)} MARPOs in ${esc(provLabel)}`
-      : `Showing Top ${fmtInt(top.length)} of ${fmtInt(rows.length)} MARPOs (select a Province to show all)`;
+      ? `Ranked by % Accomp. vs. Downloaded Target • Showing all ${fmtInt(top.length)} MARPOs in ${esc(provLabel)}`
+      : `Ranked by % Accomp. vs. Downloaded Target • Showing Top ${fmtInt(top.length)} of ${fmtInt(rows.length)} MARPOs`;
     const legend = `
       <div class="chart-legend">
         <span class="legend-item"><span class="legend-swatch" style="background:linear-gradient(90deg,#eab308,#16a34a);"></span>Top 5 Performers (Ribbon Highlight)</span>
@@ -1739,8 +1745,8 @@
             <div class="hbar-track"><div class="hbar-fill" style="width:${aW}%;background:${barBg};"></div></div>
           </div>
           <div class="hbar-val">
-            ${fmtMetric(r.accomp, metric)}
-            <small>${fmtInt(r.accompLHs)} LHs${pct !== null ? ' • ' + pct.toFixed(0) + '%' : ''}</small>
+            <span>${pct === null ? '—' : pct.toFixed(1) + '%'}</span>
+            <small>${fmtMetric(r.accomp, metric)} / ${fmtMetric(r.target, metric)}</small>
           </div>
         </div>
       `;
@@ -1748,7 +1754,8 @@
     box.innerHTML = legend + `<div class="hbar-list">${list}</div>`;
     $$('#chartMarpo .hbar-row').forEach((el, idx) => {
       const r = top[idx];
-      bindTooltip(el, `<strong>${esc(r.marpo)}</strong><br>Province: ${esc(Array.from(r.provinces).join(', ') || '—')}<br>Downloaded Target: ${fmtMetric(r.target, metric)}<br>Accomplishment: ${fmtAreaShort(r.accompArea)} Has (${fmtInt(r.accompLHs)} LHs, ${fmtInt(r.accompARBs)} ARBs)`);
+      const pct = fmtPct(r.accomp, r.target);
+      bindTooltip(el, `<strong>${esc(r.marpo)}</strong><br>Province: ${esc(Array.from(r.provinces).join(', ') || '—')}<br>% Accomplishment: <strong>${pct === null ? '—' : pct.toFixed(2) + '%'}</strong><br>Downloaded Target: ${fmtMetric(r.target, metric)}<br>Accomplishment: ${fmtAreaShort(r.accompArea)} Has (${fmtInt(r.accompLHs)} LHs, ${fmtInt(r.accompARBs)} ARBs)`);
       el.addEventListener('click', () => {
         const mp = el.dataset.marpo;
         state.nepFilters.marpo = state.nepFilters.marpo === mp ? 'ALL' : mp;
