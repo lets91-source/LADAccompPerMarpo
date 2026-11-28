@@ -169,8 +169,13 @@
       marpoView: 'list',
       mcdView: 'list',
       mcdSearch: '',
+      mcdColMcd: '',
       mcdStatus: 'ALL',
       mcdMarpoTag: 'ALL',
+      mcdTargetFilter: 'ALL',
+      mcdAccompFilter: 'ALL',
+      mcdBalanceFilter: 'ALL',
+      mcdLhsFilter: 'ALL',
       mcdSort: 'accomp_desc',
       search: '',
       page: 1,
@@ -1962,16 +1967,26 @@
   function getFilteredSortedMcdRows(rows) {
     const f = state.nepFilters;
     const q = (f.mcdSearch || '').trim().toLowerCase();
+    const colMcd = (f.mcdColMcd || '').trim().toLowerCase();
     let list = rows.filter(r => {
       if (q && !`${r.mcd} ${r.province} ${Array.from(r.marpos).join(' ')}`.toLowerCase().includes(q)) return false;
+      if (colMcd && !`${r.mcd} ${PROVINCE_DISPLAY[r.province] || r.province}`.toLowerCase().includes(colMcd)) return false;
       const pct = r.target > 0 ? (r.accomp / r.target) * 100 : (r.accomp > 0 ? 100 : 0);
       const bal = Math.max(0, r.target - r.accomp);
+      if (f.mcdMarpoTag === 'ASSIGNED' && r.marpos.size === 0) return false;
+      if (f.mcdMarpoTag === 'UNASSIGNED' && r.marpos.size > 0) return false;
+      if (f.mcdTargetFilter === 'GT0' && r.target <= 0) return false;
+      if (f.mcdTargetFilter === 'GE10' && r.target < 10) return false;
+      if (f.mcdTargetFilter === 'GE50' && r.target < 50) return false;
+      if (f.mcdAccompFilter === 'GT0' && r.accomp <= 0) return false;
+      if (f.mcdAccompFilter === 'EQ0' && r.accomp > 0) return false;
+      if (f.mcdBalanceFilter === 'HAS' && bal <= 0) return false;
+      if (f.mcdBalanceFilter === 'ZERO' && bal > 0) return false;
       if (f.mcdStatus === 'DONE' && !(r.target > 0 && r.accomp >= r.target)) return false;
       if (f.mcdStatus === 'IN_PROGRESS' && !(pct > 0 && pct < 100)) return false;
       if (f.mcdStatus === 'ZERO' && r.accomp > 0) return false;
-      if (f.mcdStatus === 'HAS_BALANCE' && bal <= 0) return false;
-      if (f.mcdMarpoTag === 'ASSIGNED' && r.marpos.size === 0) return false;
-      if (f.mcdMarpoTag === 'UNASSIGNED' && r.marpos.size > 0) return false;
+      if (f.mcdLhsFilter === 'DONE' && r.accompLHs <= 0) return false;
+      if (f.mcdLhsFilter === 'PENDING' && r.accompLHs >= r.targetLHs) return false;
       return true;
     });
 
@@ -1995,16 +2010,17 @@
     return list;
   }
 
-  function renderMunicipalityTable(rows, metric) {
+  function renderMunicipalityTable(rows, metric, keepHeader) {
     const tbl = $('#tblMunicipalitySummary');
     if (!tbl) return;
+    const f = state.nepFilters;
     const filtered = getFilteredSortedMcdRows(rows);
     state._lastMcdFiltered = filtered;
-    const [curSortCol, curSortDir] = (state.nepFilters.mcdSort || 'accomp_desc').split('_');
+    const [curSortCol, curSortDir] = (f.mcdSort || 'accomp_desc').split('_');
     const sortIcon = (col) => curSortCol === col ? (curSortDir === 'asc' ? '&#9650;' : '&#9660;') : '&#8645;';
     const sortCls = (col) => `sortable ${curSortCol === col ? 'sort-active' : ''}`;
 
-    if (state.nepFilters.mcdView === 'matrix') {
+    if (f.mcdView === 'matrix') {
       const cols = [...OFFICIAL_MILESTONES, '(UNSPECIFIED)'].filter(mk =>
         filtered.some(r => (r.milestones.get(mk) || 0) > 0)
       );
@@ -2060,80 +2076,182 @@
     const totTgtLHs = filtered.reduce((s, r) => s + r.targetLHs, 0);
     const totPct = fmtPct(totAccomp, totTarget);
 
-    tbl.innerHTML = `
-      <thead>
+    const tbodyHtml = filtered.length ? filtered.map((r, i) => {
+      const pct = fmtPct(r.accomp, r.target);
+      const bal = Math.max(0, r.target - r.accomp);
+      const marpoArr = Array.from(r.marpos);
+      const marpoBadge = marpoArr.length === 0
+        ? '<span class="badge badge-slate">Unassigned</span>'
+        : marpoArr.length === 1
+          ? `<span>${esc(marpoArr[0])}</span>`
+          : `<span class="badge badge-blue" title="${esc(marpoArr.join(', '))}">${marpoArr.length} MARPOs</span>`;
+      const pctColor = pct >= 100 ? '#16a34a' : pct > 0 ? '#f59e0b' : '#dc2626';
+      return `
         <tr>
-          <th style="width:44px;">#</th>
-          <th class="${sortCls('mcd')}" data-sort="mcd">Municipality <span class="sort-ind">${sortIcon('mcd')}</span></th>
-          <th class="${sortCls('marpos')}" data-sort="marpos">MARPOs <span class="sort-ind">${sortIcon('marpos')}</span></th>
-          <th class="num ${sortCls('target')}" data-sort="target">Target <span class="sort-ind">${sortIcon('target')}</span></th>
-          <th class="num ${sortCls('accomp')}" data-sort="accomp">Accomplished <span class="sort-ind">${sortIcon('accomp')}</span></th>
-          <th class="num ${sortCls('balance')}" data-sort="balance">Balance <span class="sort-ind">${sortIcon('balance')}</span></th>
-          <th class="num ${sortCls('pct')}" data-sort="pct">Progress <span class="sort-ind">${sortIcon('pct')}</span></th>
-          <th class="num ${sortCls('lhs')}" data-sort="lhs">LHs (Done / Total) <span class="sort-ind">${sortIcon('lhs')}</span></th>
-          <th class="no-print" style="width:86px;">Details</th>
+          <td><strong>${i + 1}</strong></td>
+          <td>
+            <strong>${esc(r.mcd)}</strong>
+            <div style="font-size:11px;color:#64748b;">${esc(PROVINCE_DISPLAY[r.province] || r.province)}</div>
+          </td>
+          <td title="${esc(marpoArr.join(', '))}">${marpoBadge}</td>
+          <td class="num val-target">${fmtMetric(r.target, metric)}</td>
+          <td class="num val-accomp">${fmtMetric(r.accomp, metric)}</td>
+          <td class="num val-balance">${fmtMetric(bal, metric)}</td>
+          <td class="num">
+            <div class="mile-pct-wrap">
+              <div class="mile-pct-track"><span class="mile-pct-fill" style="width:${Math.min(100, pct || 0)}%;background:${pctColor};"></span></div>
+              <span class="val-pct" style="color:${pctColor};">${pct === null ? '—' : pct.toFixed(0) + '%'}</span>
+            </div>
+          </td>
+          <td class="num"><strong>${fmtInt(r.accompLHs)}</strong> <span class="muted">/ ${fmtInt(r.targetLHs)}</span></td>
+          <td class="no-print"><button class="btn btn-sm btn-outline btn-mcd-drill" data-mprov="${esc(r.province)}" data-mmcd="${esc(r.mcd)}">View LHs</button></td>
         </tr>
-      </thead>
-      <tbody>
-        ${filtered.length ? filtered.map((r, i) => {
-          const pct = fmtPct(r.accomp, r.target);
-          const bal = Math.max(0, r.target - r.accomp);
-          const marpoArr = Array.from(r.marpos);
-          const marpoBadge = marpoArr.length === 0
-            ? '<span class="badge badge-slate">Unassigned</span>'
-            : marpoArr.length === 1
-              ? `<span>${esc(marpoArr[0])}</span>`
-              : `<span class="badge badge-blue" title="${esc(marpoArr.join(', '))}">${marpoArr.length} MARPOs</span>`;
-          const pctColor = pct >= 100 ? '#16a34a' : pct > 0 ? '#f59e0b' : '#dc2626';
-          return `
-            <tr>
-              <td><strong>${i + 1}</strong></td>
-              <td>
-                <strong>${esc(r.mcd)}</strong>
-                <div style="font-size:11px;color:#64748b;">${esc(PROVINCE_DISPLAY[r.province] || r.province)}</div>
-              </td>
-              <td title="${esc(marpoArr.join(', '))}">${marpoBadge}</td>
-              <td class="num val-target">${fmtMetric(r.target, metric)}</td>
-              <td class="num val-accomp">${fmtMetric(r.accomp, metric)}</td>
-              <td class="num val-balance">${fmtMetric(bal, metric)}</td>
-              <td class="num">
-                <div class="mile-pct-wrap">
-                  <div class="mile-pct-track"><span class="mile-pct-fill" style="width:${Math.min(100, pct || 0)}%;background:${pctColor};"></span></div>
-                  <span class="val-pct" style="color:${pctColor};">${pct === null ? '—' : pct.toFixed(0) + '%'}</span>
-                </div>
-              </td>
-              <td class="num"><strong>${fmtInt(r.accompLHs)}</strong> <span class="muted">/ ${fmtInt(r.targetLHs)}</span></td>
-              <td class="no-print"><button class="btn btn-sm btn-outline btn-mcd-drill" data-mprov="${esc(r.province)}" data-mmcd="${esc(r.mcd)}">View LHs</button></td>
-            </tr>
-          `;
-        }).join('') : '<tr><td colspan="9" style="text-align:center;padding:24px;" class="muted">No matching municipalities.</td></tr>'}
-      </tbody>
-      ${filtered.length ? `
-      <tfoot>
-        <tr>
-          <td colspan="3">TOTAL (${fmtInt(filtered.length)} Municipalities)</td>
-          <td class="num">${fmtMetric(totTarget, metric)}</td>
-          <td class="num">${fmtMetric(totAccomp, metric)}</td>
-          <td class="num">${fmtMetric(totBal, metric)}</td>
-          <td class="num">${totPct === null ? '—' : totPct.toFixed(1) + '%'}</td>
-          <td class="num">${fmtInt(totAccLHs)} / ${fmtInt(totTgtLHs)}</td>
-          <td class="no-print"></td>
-        </tr>
-      </tfoot>` : ''}
-    `;
+      `;
+    }).join('') : '<tr><td colspan="9" style="text-align:center;padding:24px;" class="muted">No matching municipalities.</td></tr>';
 
-    $$('#tblMunicipalitySummary th.sortable').forEach(th => {
-      th.addEventListener('click', () => {
-        const col = th.dataset.sort;
-        const [prevCol, prevDir] = (state.nepFilters.mcdSort || 'accomp_desc').split('_');
-        const nextDir = (prevCol === col && prevDir === 'desc') ? 'asc' : (prevCol === col && prevDir === 'asc' ? 'desc' : (col === 'mcd' ? 'asc' : 'desc'));
-        state.nepFilters.mcdSort = `${col}_${nextDir}`;
-        if ($('#mcdSortBy') && Array.from($('#mcdSortBy').options).some(o => o.value === state.nepFilters.mcdSort)) {
-          $('#mcdSortBy').value = state.nepFilters.mcdSort;
-        }
-        renderMunicipalityTable(rows, metric);
+    const tfootHtml = filtered.length ? `
+      <tr>
+        <td colspan="3">TOTAL (${fmtInt(filtered.length)} Municipalities)</td>
+        <td class="num">${fmtMetric(totTarget, metric)}</td>
+        <td class="num">${fmtMetric(totAccomp, metric)}</td>
+        <td class="num">${fmtMetric(totBal, metric)}</td>
+        <td class="num">${totPct === null ? '—' : totPct.toFixed(1) + '%'}</td>
+        <td class="num">${fmtInt(totAccLHs)} / ${fmtInt(totTgtLHs)}</td>
+        <td class="no-print"></td>
+      </tr>
+    ` : '';
+
+    if (keepHeader && tbl.querySelector('thead .th-filter-row') && tbl.querySelector('tbody')) {
+      tbl.querySelector('tbody').innerHTML = tbodyHtml;
+      let tf = tbl.querySelector('tfoot');
+      if (tfootHtml) {
+        if (!tf) { tf = document.createElement('tfoot'); tbl.appendChild(tf); }
+        tf.innerHTML = tfootHtml;
+      } else if (tf) {
+        tf.remove();
+      }
+      // Refresh sort indicators in header
+      tbl.querySelectorAll('th.sortable').forEach(th => {
+        const c = th.dataset.sort;
+        th.classList.toggle('sort-active', curSortCol === c);
+        const ind = th.querySelector('.sort-ind');
+        if (ind) ind.innerHTML = sortIcon(c);
       });
-    });
+    } else {
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th style="width:44px;">#</th>
+            <th class="${sortCls('mcd')}" data-sort="mcd">Municipality <span class="sort-ind">${sortIcon('mcd')}</span></th>
+            <th class="${sortCls('marpos')}" data-sort="marpos">MARPOs <span class="sort-ind">${sortIcon('marpos')}</span></th>
+            <th class="num ${sortCls('target')}" data-sort="target">Target <span class="sort-ind">${sortIcon('target')}</span></th>
+            <th class="num ${sortCls('accomp')}" data-sort="accomp">Accomplished <span class="sort-ind">${sortIcon('accomp')}</span></th>
+            <th class="num ${sortCls('balance')}" data-sort="balance">Balance <span class="sort-ind">${sortIcon('balance')}</span></th>
+            <th class="num ${sortCls('pct')}" data-sort="pct">Progress <span class="sort-ind">${sortIcon('pct')}</span></th>
+            <th class="num ${sortCls('lhs')}" data-sort="lhs">LHs (Done / Total) <span class="sort-ind">${sortIcon('lhs')}</span></th>
+            <th class="no-print" style="width:86px;">Details</th>
+          </tr>
+          <tr class="th-filter-row no-print">
+            <th style="text-align:center;color:#64748b;" title="Column Filters">&#9776;</th>
+            <th>
+              <input type="search" id="mcdColFilterMcd" class="th-filter-input ${f.mcdColMcd ? 'active-filter' : ''}" placeholder="Filter..." value="${esc(f.mcdColMcd || '')}" />
+            </th>
+            <th>
+              <select id="mcdColFilterMarpo" class="th-filter-select ${f.mcdMarpoTag !== 'ALL' ? 'active-filter' : ''}">
+                <option value="ALL" ${f.mcdMarpoTag === 'ALL' ? 'selected' : ''}>All</option>
+                <option value="ASSIGNED" ${f.mcdMarpoTag === 'ASSIGNED' ? 'selected' : ''}>Assigned</option>
+                <option value="UNASSIGNED" ${f.mcdMarpoTag === 'UNASSIGNED' ? 'selected' : ''}>Unassigned</option>
+              </select>
+            </th>
+            <th>
+              <select id="mcdColFilterTarget" class="th-filter-select ${f.mcdTargetFilter !== 'ALL' ? 'active-filter' : ''}">
+                <option value="ALL" ${f.mcdTargetFilter === 'ALL' ? 'selected' : ''}>All</option>
+                <option value="GT0" ${f.mcdTargetFilter === 'GT0' ? 'selected' : ''}>&gt; 0</option>
+                <option value="GE10" ${f.mcdTargetFilter === 'GE10' ? 'selected' : ''}>&ge; 10</option>
+                <option value="GE50" ${f.mcdTargetFilter === 'GE50' ? 'selected' : ''}>&ge; 50</option>
+              </select>
+            </th>
+            <th>
+              <select id="mcdColFilterAccomp" class="th-filter-select ${f.mcdAccompFilter !== 'ALL' ? 'active-filter' : ''}">
+                <option value="ALL" ${f.mcdAccompFilter === 'ALL' ? 'selected' : ''}>All</option>
+                <option value="GT0" ${f.mcdAccompFilter === 'GT0' ? 'selected' : ''}>&gt; 0</option>
+                <option value="EQ0" ${f.mcdAccompFilter === 'EQ0' ? 'selected' : ''}>= 0</option>
+              </select>
+            </th>
+            <th>
+              <select id="mcdColFilterBalance" class="th-filter-select ${f.mcdBalanceFilter !== 'ALL' ? 'active-filter' : ''}">
+                <option value="ALL" ${f.mcdBalanceFilter === 'ALL' ? 'selected' : ''}>All</option>
+                <option value="HAS" ${f.mcdBalanceFilter === 'HAS' ? 'selected' : ''}>Has Bal.</option>
+                <option value="ZERO" ${f.mcdBalanceFilter === 'ZERO' ? 'selected' : ''}>Zero</option>
+              </select>
+            </th>
+            <th>
+              <select id="mcdColFilterProgress" class="th-filter-select ${f.mcdStatus !== 'ALL' ? 'active-filter' : ''}">
+                <option value="ALL" ${f.mcdStatus === 'ALL' ? 'selected' : ''}>All</option>
+                <option value="DONE" ${f.mcdStatus === 'DONE' ? 'selected' : ''}>100%</option>
+                <option value="IN_PROGRESS" ${f.mcdStatus === 'IN_PROGRESS' ? 'selected' : ''}>1–99%</option>
+                <option value="ZERO" ${f.mcdStatus === 'ZERO' ? 'selected' : ''}>0%</option>
+              </select>
+            </th>
+            <th>
+              <select id="mcdColFilterLhs" class="th-filter-select ${f.mcdLhsFilter !== 'ALL' ? 'active-filter' : ''}">
+                <option value="ALL" ${f.mcdLhsFilter === 'ALL' ? 'selected' : ''}>All</option>
+                <option value="DONE" ${f.mcdLhsFilter === 'DONE' ? 'selected' : ''}>Done &gt; 0</option>
+                <option value="PENDING" ${f.mcdLhsFilter === 'PENDING' ? 'selected' : ''}>Pending</option>
+              </select>
+            </th>
+            <th><button type="button" id="mcdColFilterClear" class="th-filter-clear">Clear</button></th>
+          </tr>
+        </thead>
+        <tbody>${tbodyHtml}</tbody>
+        ${tfootHtml ? `<tfoot>${tfootHtml}</tfoot>` : ''}
+      `;
+
+      // Bind header sort clicks
+      $$('#tblMunicipalitySummary th.sortable').forEach(th => {
+        th.addEventListener('click', () => {
+          const col = th.dataset.sort;
+          const [prevCol, prevDir] = (state.nepFilters.mcdSort || 'accomp_desc').split('_');
+          const nextDir = (prevCol === col && prevDir === 'desc') ? 'asc' : (prevCol === col && prevDir === 'asc' ? 'desc' : (col === 'mcd' ? 'asc' : 'desc'));
+          state.nepFilters.mcdSort = `${col}_${nextDir}`;
+          renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric, true);
+        });
+      });
+
+      // Bind header column filters (preserves focus smoothly!)
+      const reFilter = () => renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric, true);
+      const inpMcd = $('#mcdColFilterMcd');
+      if (inpMcd) inpMcd.addEventListener('input', (e) => {
+        state.nepFilters.mcdColMcd = e.target.value;
+        e.target.classList.toggle('active-filter', Boolean(e.target.value.trim()));
+        reFilter();
+      });
+      const bindSel = (id, key) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener('change', (e) => {
+          state.nepFilters[key] = e.target.value;
+          e.target.classList.toggle('active-filter', e.target.value !== 'ALL');
+          reFilter();
+        });
+      };
+      bindSel('#mcdColFilterMarpo', 'mcdMarpoTag');
+      bindSel('#mcdColFilterTarget', 'mcdTargetFilter');
+      bindSel('#mcdColFilterAccomp', 'mcdAccompFilter');
+      bindSel('#mcdColFilterBalance', 'mcdBalanceFilter');
+      bindSel('#mcdColFilterProgress', 'mcdStatus');
+      bindSel('#mcdColFilterLhs', 'mcdLhsFilter');
+
+      const btnClr = $('#mcdColFilterClear');
+      if (btnClr) btnClr.addEventListener('click', () => {
+        Object.assign(state.nepFilters, {
+          mcdSearch: '', mcdColMcd: '', mcdStatus: 'ALL', mcdMarpoTag: 'ALL',
+          mcdTargetFilter: 'ALL', mcdAccompFilter: 'ALL', mcdBalanceFilter: 'ALL', mcdLhsFilter: 'ALL', mcdSort: 'accomp_desc'
+        });
+        if ($('#mcdSummarySearch')) $('#mcdSummarySearch').value = '';
+        renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric, false);
+      });
+    }
 
     $$('#tblMunicipalitySummary .btn-mcd-drill').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -3655,35 +3773,7 @@
     if ($('#mcdSummarySearch')) {
       $('#mcdSummarySearch').addEventListener('input', e => {
         state.nepFilters.mcdSearch = e.target.value;
-        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
-      });
-    }
-    if ($('#mcdStatusFilter')) {
-      $('#mcdStatusFilter').addEventListener('change', e => {
-        state.nepFilters.mcdStatus = e.target.value;
-        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
-      });
-    }
-    if ($('#mcdMarpoTagFilter')) {
-      $('#mcdMarpoTagFilter').addEventListener('change', e => {
-        state.nepFilters.mcdMarpoTag = e.target.value;
-        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
-      });
-    }
-    if ($('#mcdSortBy')) {
-      $('#mcdSortBy').addEventListener('change', e => {
-        state.nepFilters.mcdSort = e.target.value;
-        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
-      });
-    }
-    if ($('#btnMcdFilterReset')) {
-      $('#btnMcdFilterReset').addEventListener('click', () => {
-        Object.assign(state.nepFilters, { mcdSearch: '', mcdStatus: 'ALL', mcdMarpoTag: 'ALL', mcdSort: 'accomp_desc' });
-        if ($('#mcdSummarySearch')) $('#mcdSummarySearch').value = '';
-        if ($('#mcdStatusFilter')) $('#mcdStatusFilter').value = 'ALL';
-        if ($('#mcdMarpoTagFilter')) $('#mcdMarpoTagFilter').value = 'ALL';
-        if ($('#mcdSortBy')) $('#mcdSortBy').value = 'accomp_desc';
-        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric);
+        renderMunicipalityTable(state._lastMcdRows || [], state.nepFilters.metric, true);
       });
     }
     if ($('#btnExportMcdCsv')) {

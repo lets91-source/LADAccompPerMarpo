@@ -329,42 +329,6 @@
         </div>
         <div class="card-body">
           <div id="chartMunicipality" class="chart-box" style="margin-bottom:16px;"></div>
-          <div class="inline-table-filters no-print" id="mcdInlineFilters">
-            <div class="itf-group">
-              <label for="mcdStatusFilter">Status</label>
-              <select id="mcdStatusFilter">
-                <option value="ALL">All Status</option>
-                <option value="DONE">100% Accomplished</option>
-                <option value="IN_PROGRESS">In Progress (1–99%)</option>
-                <option value="ZERO">0% / Pending</option>
-                <option value="HAS_BALANCE">Has Balance (&gt; 0)</option>
-              </select>
-            </div>
-            <div class="itf-group">
-              <label for="mcdMarpoTagFilter">MARPO Tag</label>
-              <select id="mcdMarpoTagFilter">
-                <option value="ALL">All</option>
-                <option value="ASSIGNED">With Assigned MARPO</option>
-                <option value="UNASSIGNED">Unassigned Only</option>
-              </select>
-            </div>
-            <div class="itf-group">
-              <label for="mcdSortBy">Sort By</label>
-              <select id="mcdSortBy">
-                <option value="accomp_desc">Accomplished (High &rarr; Low)</option>
-                <option value="target_desc">Target (High &rarr; Low)</option>
-                <option value="balance_desc">Balance (High &rarr; Low)</option>
-                <option value="pct_desc">Progress % (High &rarr; Low)</option>
-                <option value="pct_asc">Progress % (Low &rarr; High)</option>
-                <option value="lhs_desc">LHs Done (High &rarr; Low)</option>
-                <option value="mcd_asc">Municipality (A &rarr; Z)</option>
-              </select>
-            </div>
-            <div class="itf-group itf-action">
-              <label>&nbsp;</label>
-              <button type="button" id="btnMcdFilterReset" class="btn btn-sm btn-outline">Reset Table Filter</button>
-            </div>
-          </div>
           <div class="table-wrap">
             <table class="data-table" id="tblMunicipalitySummary"></table>
           </div>
