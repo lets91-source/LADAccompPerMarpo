@@ -3908,6 +3908,16 @@
             card.classList.add('report-fullscreen');
             document.body.classList.add('has-report-fs');
             btn.innerHTML = `${ICON_EXIT}<span>Exit Full Screen</span>`;
+            card.scrollTop = 0;
+            const bodyEl = card.querySelector(':scope > .card-body');
+            if (bodyEl) {
+              bodyEl.scrollTop = 0;
+              bodyEl.setAttribute('tabindex', '-1');
+              bodyEl.focus({ preventScroll: true });
+            } else {
+              card.setAttribute('tabindex', '-1');
+              card.focus({ preventScroll: true });
+            }
           }
         });
       });
