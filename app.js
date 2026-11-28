@@ -3284,6 +3284,7 @@
     function switchTab(tabKey) {
       $$('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabKey));
       $$('.fs-dock-btn[data-fs-tab]').forEach(b => b.classList.toggle('active', b.dataset.fsTab === tabKey));
+      $$('.mob-nav-btn[data-mob-tab]').forEach(b => b.classList.toggle('active', b.dataset.mobTab === tabKey));
       $$('.tab-panel').forEach(p => p.classList.remove('active'));
       state.activeTab = tabKey;
       const panel = $('#tab-' + tabKey);
@@ -3297,6 +3298,12 @@
 
     $$('.nav-tab').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    $$('.mob-nav-btn[data-mob-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchTab(btn.dataset.mobTab);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
     });
 
     $$('.side-sublink').forEach(btn => {
