@@ -1581,7 +1581,7 @@
       <thead>
         <tr>
           <th>MILESTONE</th>
-          <th class="num">TARGET ${unitHdr}</th>
+          <th class="num">NEP TARGET</th>
           <th class="num">ACCOMPLISHMENT ${unitHdr}</th>
           <th class="num">% ACCOMPLISHMENT</th>
           <th class="num">BALANCE ${unitHdr}</th>
