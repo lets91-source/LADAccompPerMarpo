@@ -1681,17 +1681,23 @@
       box.innerHTML = '<div class="muted" style="padding:36px 0;text-align:center;">No MARPO records match current filters.</div>';
       return;
     }
-    const top = rows.slice(0, 12);
+    const provSelected = state.nepFilters.province !== 'ALL';
+    const top = provSelected ? rows : rows.slice(0, 20);
     // Exclude (UNASSIGNED / BLANK) from maxVal so giant untagged target pools never squish named MARPO bars
     const namedTop = top.filter(r => r.marpo !== '(UNASSIGNED / BLANK)');
     const scaleSource = namedTop.length ? namedTop : top;
     const maxVal = Math.max(1, ...scaleSource.map(r => Math.max(r.target, r.accomp)));
+    const provLabel = PROVINCE_DISPLAY[state.nepFilters.province] || state.nepFilters.province;
+    const scopeNote = provSelected
+      ? `Showing all ${fmtInt(top.length)} MARPOs in ${esc(provLabel)}`
+      : `Showing Top ${fmtInt(top.length)} of ${fmtInt(rows.length)} MARPOs (select a Province to show all)`;
     const legend = `
       <div class="chart-legend">
         <span class="legend-item"><span class="legend-swatch" style="background:linear-gradient(90deg,#eab308,#16a34a);"></span>Top 5 Performers (Ribbon Highlight)</span>
         <span class="legend-item"><span class="legend-swatch" style="background:#dc2626;"></span>NEP Target</span>
         <span class="legend-item"><span class="legend-swatch" style="background:#166534;"></span>Accomplishment</span>
         <span class="legend-item"><span class="legend-swatch" style="background:#94a3b8;"></span>Unassigned / Blank MARPO</span>
+        <span class="muted" style="margin-left:auto;font-size:11.5px;font-weight:600;">${scopeNote}</span>
       </div>
     `;
 
