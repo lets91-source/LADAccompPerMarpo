@@ -366,6 +366,16 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
   font-weight: 700;
   letter-spacing: -0.015em;
   color: #fff;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.title-period {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fde68a;
+  letter-spacing: 0;
 }
 .brand-sub {
   font-size: 12px;
@@ -1562,6 +1572,318 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
   font-family: inherit;
 }
 .th-filter-clear:hover { background: #fee2e2; border-color: #f87171; color: #991b1b; }
+
+/* ================= EXCEL-STYLE COLUMN HEADER FILTERS ================= */
+.data-table.excel-filter-table thead th {
+  background: linear-gradient(180deg, #165b33 0%, #114727 100%) !important;
+  color: #ffffff !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid #0b341b !important;
+  box-shadow: none !important;
+  padding: 8px 10px;
+}
+.data-table.excel-filter-table thead th:last-child { border-right: none; }
+.data-table.excel-filter-table thead th.sortable:hover {
+  background: linear-gradient(180deg, #1b6d3e 0%, #14532d 100%) !important;
+  color: #ffffff !important;
+}
+.data-table.excel-filter-table thead th.xf-th-active {
+  background: linear-gradient(180deg, #1f7443 0%, #155730 100%) !important;
+  box-shadow: inset 0 0 0 1.5px rgba(187, 247, 208, 0.65) !important;
+}
+.data-table.excel-filter-table thead th .sort-ind {
+  color: rgba(255, 255, 255, 0.65);
+  opacity: 0.7;
+}
+.data-table.excel-filter-table thead th.sort-active .sort-ind {
+  color: #fde68a;
+  opacity: 1;
+}
+.xf-th-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  width: 100%;
+}
+.data-table.excel-filter-table th.num .xf-th-inner {
+  justify-content: flex-end;
+}
+.xf-th-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.xf-trigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+}
+.xf-trigger:hover {
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.xf-trigger.active {
+  background: #fde047;
+  border-color: #fef08a;
+  color: #052e16;
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.28);
+}
+.xf-clear-th-btn {
+  appearance: none;
+  background: rgba(254, 226, 226, 0.18);
+  border: 1px solid rgba(252, 165, 165, 0.5);
+  color: #fecaca;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.xf-clear-th-btn:hover { background: #dc2626; border-color: #dc2626; color: #fff; }
+.xf-clear-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  vertical-align: middle;
+}
+.xf-clear-chip:hover { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+/* Floating Excel Filter Popover (attached to body) */
+.xf-popover {
+  position: fixed;
+  z-index: 2500;
+  width: 316px;
+  max-width: calc(100vw - 16px);
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.24), 0 4px 12px rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: inherit;
+}
+.xf-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 13px 8px;
+}
+.xf-pop-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #1e293b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xf-pop-badge {
+  flex-shrink: 0;
+  background: #dcfce7;
+  color: #14532d;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.xf-pop-search-wrap {
+  padding: 0 13px 8px;
+}
+.xf-pop-search {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border: 1.5px solid #15803d;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  color: #0f172a;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.08);
+}
+.xf-pop-search:focus {
+  outline: none;
+  border-color: #14532d;
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.18);
+}
+.xf-pop-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 13px 9px;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 12.5px;
+}
+.xf-link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #14532d;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.xf-link-btn:hover { color: #16a34a; }
+.xf-link-dot { color: #94a3b8; font-weight: 700; }
+.xf-pop-list {
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+.xf-pop-list::-webkit-scrollbar { width: 7px; }
+.xf-pop-list::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
+.xf-select-all-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  margin-bottom: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.xf-select-all-row:hover { background: #f8fafc; }
+.xf-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #1e293b;
+  background: #ffffff;
+  transition: background 0.1s ease;
+}
+.xf-opt-row:hover { background: #f0fdf4; }
+.xf-opt-row.checked {
+  background: #dcfce7;
+  color: #052e16;
+  font-weight: 600;
+}
+.xf-opt-row input[type="checkbox"],
+.xf-select-all-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #14532d;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin: 0;
+}
+.xf-opt-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xf-opt-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.xf-pop-more-note {
+  font-size: 11px;
+  color: #64748b;
+  text-align: center;
+  padding: 6px 4px 2px;
+}
+.xf-pop-distinct {
+  padding: 7px 13px;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #475569;
+  background: #ffffff;
+}
+.xf-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  background: #ffffff;
+}
+.xf-pop-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.xf-btn {
+  appearance: none;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.xf-btn-clear {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+}
+.xf-btn-clear:hover { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+.xf-btn-cancel {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+}
+.xf-btn-cancel:hover { background: #e2e8f0; }
+.xf-btn-ok {
+  background: #14532d;
+  border: 1px solid #14532d;
+  color: #ffffff;
+  min-width: 64px;
+}
+.xf-btn-ok:hover { background: #166534; }
 .table-wrap tfoot td {
   position: sticky;
   bottom: 0;

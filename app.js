@@ -201,6 +201,11 @@
       status: 'ALL',
       search: ''
     },
+    colFilters: {
+      mcd: {},
+      conso: {},
+      opt: {}
+    },
     tablePages: {}
   };
 
@@ -2012,31 +2017,265 @@
     });
   }
 
-  function getFilteredSortedMcdRows(rows) {
-    const f = state.nepFilters;
-    const q = (f.mcdSearch || '').trim().toLowerCase();
-    const colMcd = (f.mcdColMcd || '').trim().toLowerCase();
-    let list = rows.filter(r => {
-      if (q && !`${r.mcd} ${r.province} ${Array.from(r.marpos).join(' ')}`.toLowerCase().includes(q)) return false;
-      if (colMcd && !`${r.mcd} ${PROVINCE_DISPLAY[r.province] || r.province}`.toLowerCase().includes(colMcd)) return false;
-      const pct = r.target > 0 ? (r.accomp / r.target) * 100 : (r.accomp > 0 ? 100 : 0);
-      const bal = Math.max(0, r.target - r.accomp);
-      if (f.mcdMarpoTag === 'ASSIGNED' && r.marpos.size === 0) return false;
-      if (f.mcdMarpoTag === 'UNASSIGNED' && r.marpos.size > 0) return false;
-      if (f.mcdTargetFilter === 'GT0' && r.target <= 0) return false;
-      if (f.mcdTargetFilter === 'GE10' && r.target < 10) return false;
-      if (f.mcdTargetFilter === 'GE50' && r.target < 50) return false;
-      if (f.mcdAccompFilter === 'GT0' && r.accomp <= 0) return false;
-      if (f.mcdAccompFilter === 'EQ0' && r.accomp > 0) return false;
-      if (f.mcdBalanceFilter === 'HAS' && bal <= 0) return false;
-      if (f.mcdBalanceFilter === 'ZERO' && bal > 0) return false;
-      if (f.mcdStatus === 'DONE' && !(r.target > 0 && r.accomp >= r.target)) return false;
-      if (f.mcdStatus === 'IN_PROGRESS' && !(pct > 0 && pct < 100)) return false;
-      if (f.mcdStatus === 'ZERO' && r.accomp > 0) return false;
-      if (f.mcdLhsFilter === 'DONE' && r.accompLHs <= 0) return false;
-      if (f.mcdLhsFilter === 'PENDING' && r.accompLHs >= r.targetLHs) return false;
+  // ==================== EXCEL-STYLE COLUMN HEADER FILTER ENGINE ====================
+  const XF_BLANK = '(Blank)';
+  let activeXfPopover = null;
+  let activeXfAnchor = null;
+
+  function closeExcelColFilter() {
+    if (activeXfPopover) {
+      activeXfPopover.remove();
+      activeXfPopover = null;
+    }
+    if (activeXfAnchor) {
+      const th = activeXfAnchor.closest('th');
+      if (th) th.classList.remove('xf-th-open');
+      activeXfAnchor = null;
+    }
+  }
+
+  function xfNormVal(v) {
+    const s = String(v == null ? '' : v).trim();
+    return s || XF_BLANK;
+  }
+
+  function xfRowValues(row, colDef) {
+    if (colDef.getVals) {
+      const arr = colDef.getVals(row);
+      return arr && arr.length ? arr.map(xfNormVal) : [XF_BLANK];
+    }
+    return [xfNormVal(colDef.getVal(row))];
+  }
+
+  function applyExcelColFilters(rows, filterMap, colDefs, skipKey) {
+    const keys = Object.keys(filterMap || {}).filter(k => k !== skipKey && filterMap[k] instanceof Set);
+    if (!keys.length) return rows;
+    const defMap = new Map(colDefs.map(c => [c.key, c]));
+    return rows.filter(r => {
+      for (const k of keys) {
+        const def = defMap.get(k);
+        if (!def) continue;
+        const allowed = filterMap[k];
+        const vals = xfRowValues(r, def);
+        if (!vals.some(v => allowed.has(v))) return false;
+      }
       return true;
     });
+  }
+
+  function buildExcelTh(colDef, isFiltered, sortInfo) {
+    const numCls = colDef.num ? 'num' : '';
+    const sortCls = sortInfo ? `sortable ${sortInfo.active ? 'sort-active' : ''}` : '';
+    const actCls = isFiltered ? 'xf-th-active' : '';
+    const sortAttr = sortInfo ? `data-sort="${esc(sortInfo.col)}"` : '';
+    const sortSpan = sortInfo ? `<span class="sort-ind">${sortInfo.icon}</span>` : '';
+    const trigCls = isFiltered ? 'xf-trigger active' : 'xf-trigger';
+    const trigTitle = isFiltered ? `Filtered: ${colDef.label} (click to edit)` : `Filter ${colDef.label}`;
+    return `
+      <th class="${[numCls, sortCls, actCls].filter(Boolean).join(' ')}" ${sortAttr}>
+        <div class="xf-th-inner">
+          <span class="xf-th-label">${esc(colDef.label)}${sortSpan}</span>
+          <button type="button" class="${trigCls}" data-xf-col="${esc(colDef.key)}" title="${esc(trigTitle)}" aria-label="${esc(trigTitle)}">
+            <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor"><path d="M2.2 4.2L6 8.2l3.8-4H2.2z"/></svg>
+          </button>
+        </div>
+      </th>
+    `;
+  }
+
+  function openExcelColFilterPopover(anchorBtn, cfg) {
+    // Toggle off if clicking the same trigger
+    if (activeXfAnchor === anchorBtn && activeXfPopover) {
+      closeExcelColFilter();
+      return;
+    }
+    closeExcelColFilter();
+
+    const { colDef, allRows, filterMap, colDefs, onApply } = cfg;
+    // Cross-filtered rows (respects all OTHER column filters, not this column)
+    const baseRows = applyExcelColFilters(allRows, filterMap, colDefs, colDef.key);
+
+    // Distinct value counts
+    const counts = new Map();
+    for (const r of baseRows) {
+      const vals = Array.from(new Set(xfRowValues(r, colDef)));
+      for (const v of vals) {
+        counts.set(v, (counts.get(v) || 0) + 1);
+      }
+    }
+    // Also ensure any previously selected values still appear even if 0
+    const existingSet = filterMap[colDef.key] instanceof Set ? filterMap[colDef.key] : null;
+    if (existingSet) {
+      existingSet.forEach(v => { if (!counts.has(v)) counts.set(v, 0); });
+    }
+
+    const distinctVals = Array.from(counts.keys()).sort((a, b) => {
+      if (a === XF_BLANK) return -1;
+      if (b === XF_BLANK) return 1;
+      if (colDef.sortVals) return colDef.sortVals(a, b);
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    // Draft selection Set (all checked by default when unfiltered)
+    const draft = existingSet ? new Set(existingSet) : new Set(distinctVals);
+
+    const pop = document.createElement('div');
+    pop.className = 'xf-popover no-print';
+    pop.id = 'excelColFilterPopover';
+    pop.innerHTML = `
+      <div class="xf-pop-head">
+        <span class="xf-pop-title">FILTER: ${esc(colDef.label)}</span>
+        <span class="xf-pop-badge" id="xfPopBadge"></span>
+      </div>
+      <div class="xf-pop-search-wrap">
+        <input type="search" class="xf-pop-search" id="xfPopSearch" placeholder="Search ${esc(colDef.label)}..." autocomplete="off" />
+      </div>
+      <div class="xf-pop-links">
+        <button type="button" class="xf-link-btn" id="xfLinkAll">Select All</button>
+        <span class="xf-link-dot">&bull;</span>
+        <button type="button" class="xf-link-btn" id="xfLinkClear">Clear All</button>
+      </div>
+      <div class="xf-pop-list" id="xfPopList"></div>
+      <div class="xf-pop-distinct" id="xfPopDistinct"></div>
+      <div class="xf-pop-foot">
+        <button type="button" class="xf-btn xf-btn-clear" id="xfBtnClear">Clear</button>
+        <div class="xf-pop-foot-right">
+          <button type="button" class="xf-btn xf-btn-cancel" id="xfBtnCancel">Cancel</button>
+          <button type="button" class="xf-btn xf-btn-ok" id="xfBtnOk">OK</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(pop);
+    activeXfPopover = pop;
+    activeXfAnchor = anchorBtn;
+
+    // Position right below anchor button, clamped inside viewport
+    const rect = anchorBtn.getBoundingClientRect();
+    const popW = Math.min(316, window.innerWidth - 16);
+    let left = rect.left - popW + rect.width + 18;
+    if (left < 8) left = Math.max(8, rect.left);
+    if (left + popW > window.innerWidth - 8) left = window.innerWidth - popW - 8;
+    let top = rect.bottom + 6;
+    const estH = 440;
+    if (top + estH > window.innerHeight - 8 && rect.top > estH / 2) {
+      top = Math.max(8, window.innerHeight - estH - 8);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+
+    const searchEl = pop.querySelector('#xfPopSearch');
+    const listEl = pop.querySelector('#xfPopList');
+    const badgeEl = pop.querySelector('#xfPopBadge');
+    const distinctEl = pop.querySelector('#xfPopDistinct');
+
+    const MAX_RENDER = 250;
+    const getVisible = () => {
+      const q = searchEl.value.trim().toLowerCase();
+      return q ? distinctVals.filter(v => v.toLowerCase().includes(q)) : distinctVals;
+    };
+
+    const renderList = () => {
+      const vis = getVisible();
+      const allSelected = draft.size === distinctVals.length;
+      badgeEl.textContent = allSelected ? `(All) ${distinctVals.length}` : `${draft.size} / ${distinctVals.length}`;
+      const visAllChecked = vis.length > 0 && vis.every(v => draft.has(v));
+      const visSomeChecked = vis.some(v => draft.has(v));
+      const visRowTotal = vis.reduce((s, v) => s + (counts.get(v) || 0), 0);
+      distinctEl.textContent = `${fmtInt(vis.length)} distinct value(s)${vis.length !== distinctVals.length ? ` of ${fmtInt(distinctVals.length)}` : ''}`;
+
+      const shown = vis.slice(0, MAX_RENDER);
+      listEl.innerHTML = `
+        <label class="xf-select-all-row">
+          <input type="checkbox" id="xfSelectAllCb" ${visAllChecked ? 'checked' : ''} />
+          <span class="xf-opt-label">(Select All)</span>
+          <span class="xf-opt-count">${fmtInt(visRowTotal)}</span>
+        </label>
+        ${shown.length ? shown.map(v => {
+          const chk = draft.has(v);
+          return `
+            <label class="xf-opt-row ${chk ? 'checked' : ''}" data-xfv="${esc(v)}">
+              <input type="checkbox" value="${esc(v)}" ${chk ? 'checked' : ''} />
+              <span class="xf-opt-label" title="${esc(v)}">${esc(v)}</span>
+              <span class="xf-opt-count">${fmtInt(counts.get(v) || 0)}</span>
+            </label>
+          `;
+        }).join('') : '<div class="muted" style="padding:14px;text-align:center;">No matching values</div>'}
+        ${vis.length > MAX_RENDER ? `<div class="xf-pop-more-note">Showing first ${MAX_RENDER} of ${fmtInt(vis.length)} — type above to narrow</div>` : ''}
+      `;
+
+      const selAllCb = listEl.querySelector('#xfSelectAllCb');
+      if (selAllCb) {
+        selAllCb.indeterminate = !visAllChecked && visSomeChecked;
+        selAllCb.addEventListener('change', () => {
+          if (selAllCb.checked) vis.forEach(v => draft.add(v));
+          else vis.forEach(v => draft.delete(v));
+          renderList();
+        });
+      }
+      listEl.querySelectorAll('.xf-opt-row input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          if (cb.checked) draft.add(cb.value);
+          else draft.delete(cb.value);
+          renderList();
+        });
+      });
+    };
+
+    pop.addEventListener('click', (e) => e.stopPropagation());
+    searchEl.addEventListener('input', renderList);
+    pop.querySelector('#xfLinkAll').addEventListener('click', () => {
+      getVisible().forEach(v => draft.add(v));
+      renderList();
+    });
+    pop.querySelector('#xfLinkClear').addEventListener('click', () => {
+      getVisible().forEach(v => draft.delete(v));
+      renderList();
+    });
+    pop.querySelector('#xfBtnClear').addEventListener('click', () => {
+      delete filterMap[colDef.key];
+      closeExcelColFilter();
+      onApply();
+    });
+    pop.querySelector('#xfBtnCancel').addEventListener('click', () => {
+      closeExcelColFilter();
+    });
+    pop.querySelector('#xfBtnOk').addEventListener('click', () => {
+      if (draft.size === distinctVals.length) {
+        delete filterMap[colDef.key];
+      } else {
+        filterMap[colDef.key] = new Set(draft);
+      }
+      closeExcelColFilter();
+      onApply();
+    });
+
+    renderList();
+    setTimeout(() => searchEl.focus(), 10);
+  }
+
+  document.addEventListener('click', () => closeExcelColFilter());
+
+  function getMcdColDefs(metric) {
+    return [
+      { key: 'mcd', label: 'Municipality', sortCol: 'mcd', getVal: r => `${r.mcd} (${PROVINCE_DISPLAY[r.province] || r.province})` },
+      { key: 'marpos', label: 'MARPOs', sortCol: 'marpos', getVals: r => r.marpos.size ? Array.from(r.marpos) : [XF_BLANK] },
+      { key: 'target', label: 'Target', num: true, sortCol: 'target', getVal: r => fmtMetric(r.target, metric) },
+      { key: 'accomp', label: 'Accomplished', num: true, sortCol: 'accomp', getVal: r => fmtMetric(r.accomp, metric) },
+      { key: 'balance', label: 'Balance', num: true, sortCol: 'balance', getVal: r => fmtMetric(Math.max(0, r.target - r.accomp), metric) },
+      { key: 'pct', label: 'Progress', num: true, sortCol: 'pct', getVal: r => { const p = fmtPct(r.accomp, r.target); return p === null ? '—' : p.toFixed(0) + '%'; } },
+      { key: 'lhs', label: 'LHs (Done / Total)', num: true, sortCol: 'lhs', getVal: r => `${fmtInt(r.accompLHs)} / ${fmtInt(r.targetLHs)}` }
+    ];
+  }
+
+  function getFilteredSortedMcdRows(rows, metric) {
+    const f = state.nepFilters;
+    const q = (f.mcdSearch || '').trim().toLowerCase();
+    let list = q ? rows.filter(r =>
+      `${r.mcd} ${r.province} ${Array.from(r.marpos).join(' ')}`.toLowerCase().includes(q)
+    ) : rows;
+
+    const colDefs = getMcdColDefs(metric || f.metric);
+    list = applyExcelColFilters(list, state.colFilters.mcd, colDefs);
 
     const sortKey = f.mcdSort || 'accomp_desc';
     const [col, dir] = sortKey.split('_');
@@ -2058,15 +2297,21 @@
     return list;
   }
 
-  function renderMunicipalityTable(rows, metric, keepHeader) {
+  function renderMunicipalityTable(rows, metric) {
     const tbl = $('#tblMunicipalitySummary');
     if (!tbl) return;
+    tbl.classList.add('excel-filter-table');
     const f = state.nepFilters;
-    const filtered = getFilteredSortedMcdRows(rows);
+    const q = (f.mcdSearch || '').trim().toLowerCase();
+    const searchBase = q ? rows.filter(r =>
+      `${r.mcd} ${r.province} ${Array.from(r.marpos).join(' ')}`.toLowerCase().includes(q)
+    ) : rows;
+    const colDefs = getMcdColDefs(metric);
+    const filtered = getFilteredSortedMcdRows(rows, metric);
     state._lastMcdFiltered = filtered;
     const [curSortCol, curSortDir] = (f.mcdSort || 'accomp_desc').split('_');
     const sortIcon = (col) => curSortCol === col ? (curSortDir === 'asc' ? '&#9650;' : '&#9660;') : '&#8645;';
-    const sortCls = (col) => `sortable ${curSortCol === col ? 'sort-active' : ''}`;
+    const activeColCount = Object.keys(state.colFilters.mcd).length;
 
     if (f.mcdView === 'matrix') {
       const cols = [...OFFICIAL_MILESTONES, '(UNSPECIFIED)'].filter(mk =>
@@ -2169,137 +2414,59 @@
       </tr>
     ` : '';
 
-    if (keepHeader && tbl.querySelector('thead .th-filter-row') && tbl.querySelector('tbody')) {
-      tbl.querySelector('tbody').innerHTML = tbodyHtml;
-      let tf = tbl.querySelector('tfoot');
-      if (tfootHtml) {
-        if (!tf) { tf = document.createElement('tfoot'); tbl.appendChild(tf); }
-        tf.innerHTML = tfootHtml;
-      } else if (tf) {
-        tf.remove();
-      }
-      // Refresh sort indicators in header
-      tbl.querySelectorAll('th.sortable').forEach(th => {
-        const c = th.dataset.sort;
-        th.classList.toggle('sort-active', curSortCol === c);
-        const ind = th.querySelector('.sort-ind');
-        if (ind) ind.innerHTML = sortIcon(c);
-      });
-    } else {
-      tbl.innerHTML = `
-        <thead>
-          <tr>
-            <th style="width:44px;">#</th>
-            <th class="${sortCls('mcd')}" data-sort="mcd">Municipality <span class="sort-ind">${sortIcon('mcd')}</span></th>
-            <th class="${sortCls('marpos')}" data-sort="marpos">MARPOs <span class="sort-ind">${sortIcon('marpos')}</span></th>
-            <th class="num ${sortCls('target')}" data-sort="target">Target <span class="sort-ind">${sortIcon('target')}</span></th>
-            <th class="num ${sortCls('accomp')}" data-sort="accomp">Accomplished <span class="sort-ind">${sortIcon('accomp')}</span></th>
-            <th class="num ${sortCls('balance')}" data-sort="balance">Balance <span class="sort-ind">${sortIcon('balance')}</span></th>
-            <th class="num ${sortCls('pct')}" data-sort="pct">Progress <span class="sort-ind">${sortIcon('pct')}</span></th>
-            <th class="num ${sortCls('lhs')}" data-sort="lhs">LHs (Done / Total) <span class="sort-ind">${sortIcon('lhs')}</span></th>
-            <th class="no-print" style="width:86px;">Details</th>
-          </tr>
-          <tr class="th-filter-row no-print">
-            <th style="text-align:center;color:#64748b;" title="Column Filters">&#9776;</th>
-            <th>
-              <input type="search" id="mcdColFilterMcd" class="th-filter-input ${f.mcdColMcd ? 'active-filter' : ''}" placeholder="Filter..." value="${esc(f.mcdColMcd || '')}" />
-            </th>
-            <th>
-              <select id="mcdColFilterMarpo" class="th-filter-select ${f.mcdMarpoTag !== 'ALL' ? 'active-filter' : ''}">
-                <option value="ALL" ${f.mcdMarpoTag === 'ALL' ? 'selected' : ''}>All</option>
-                <option value="ASSIGNED" ${f.mcdMarpoTag === 'ASSIGNED' ? 'selected' : ''}>Assigned</option>
-                <option value="UNASSIGNED" ${f.mcdMarpoTag === 'UNASSIGNED' ? 'selected' : ''}>Unassigned</option>
-              </select>
-            </th>
-            <th>
-              <select id="mcdColFilterTarget" class="th-filter-select ${f.mcdTargetFilter !== 'ALL' ? 'active-filter' : ''}">
-                <option value="ALL" ${f.mcdTargetFilter === 'ALL' ? 'selected' : ''}>All</option>
-                <option value="GT0" ${f.mcdTargetFilter === 'GT0' ? 'selected' : ''}>&gt; 0</option>
-                <option value="GE10" ${f.mcdTargetFilter === 'GE10' ? 'selected' : ''}>&ge; 10</option>
-                <option value="GE50" ${f.mcdTargetFilter === 'GE50' ? 'selected' : ''}>&ge; 50</option>
-              </select>
-            </th>
-            <th>
-              <select id="mcdColFilterAccomp" class="th-filter-select ${f.mcdAccompFilter !== 'ALL' ? 'active-filter' : ''}">
-                <option value="ALL" ${f.mcdAccompFilter === 'ALL' ? 'selected' : ''}>All</option>
-                <option value="GT0" ${f.mcdAccompFilter === 'GT0' ? 'selected' : ''}>&gt; 0</option>
-                <option value="EQ0" ${f.mcdAccompFilter === 'EQ0' ? 'selected' : ''}>= 0</option>
-              </select>
-            </th>
-            <th>
-              <select id="mcdColFilterBalance" class="th-filter-select ${f.mcdBalanceFilter !== 'ALL' ? 'active-filter' : ''}">
-                <option value="ALL" ${f.mcdBalanceFilter === 'ALL' ? 'selected' : ''}>All</option>
-                <option value="HAS" ${f.mcdBalanceFilter === 'HAS' ? 'selected' : ''}>Has Bal.</option>
-                <option value="ZERO" ${f.mcdBalanceFilter === 'ZERO' ? 'selected' : ''}>Zero</option>
-              </select>
-            </th>
-            <th>
-              <select id="mcdColFilterProgress" class="th-filter-select ${f.mcdStatus !== 'ALL' ? 'active-filter' : ''}">
-                <option value="ALL" ${f.mcdStatus === 'ALL' ? 'selected' : ''}>All</option>
-                <option value="DONE" ${f.mcdStatus === 'DONE' ? 'selected' : ''}>100%</option>
-                <option value="IN_PROGRESS" ${f.mcdStatus === 'IN_PROGRESS' ? 'selected' : ''}>1–99%</option>
-                <option value="ZERO" ${f.mcdStatus === 'ZERO' ? 'selected' : ''}>0%</option>
-              </select>
-            </th>
-            <th>
-              <select id="mcdColFilterLhs" class="th-filter-select ${f.mcdLhsFilter !== 'ALL' ? 'active-filter' : ''}">
-                <option value="ALL" ${f.mcdLhsFilter === 'ALL' ? 'selected' : ''}>All</option>
-                <option value="DONE" ${f.mcdLhsFilter === 'DONE' ? 'selected' : ''}>Done &gt; 0</option>
-                <option value="PENDING" ${f.mcdLhsFilter === 'PENDING' ? 'selected' : ''}>Pending</option>
-              </select>
-            </th>
-            <th><button type="button" id="mcdColFilterClear" class="th-filter-clear">Clear</button></th>
-          </tr>
-        </thead>
-        <tbody>${tbodyHtml}</tbody>
-        ${tfootHtml ? `<tfoot>${tfootHtml}</tfoot>` : ''}
-      `;
+    tbl.innerHTML = `
+      <thead>
+        <tr>
+          <th style="width:42px;">#</th>
+          ${colDefs.map(cd => buildExcelTh(
+            cd,
+            state.colFilters.mcd[cd.key] instanceof Set,
+            { col: cd.sortCol, active: curSortCol === cd.sortCol, icon: sortIcon(cd.sortCol) }
+          )).join('')}
+          <th class="no-print" style="width:94px;">
+            ${activeColCount > 0
+              ? `<button type="button" id="mcdColFilterClear" class="xf-clear-th-btn" title="Clear ${activeColCount} active column filter(s)">Clear (${activeColCount})</button>`
+              : 'Details'}
+          </th>
+        </tr>
+      </thead>
+      <tbody>${tbodyHtml}</tbody>
+      ${tfootHtml ? `<tfoot>${tfootHtml}</tfoot>` : ''}
+    `;
 
-      // Bind header sort clicks
-      $$('#tblMunicipalitySummary th.sortable').forEach(th => {
-        th.addEventListener('click', () => {
-          const col = th.dataset.sort;
-          const [prevCol, prevDir] = (state.nepFilters.mcdSort || 'accomp_desc').split('_');
-          const nextDir = (prevCol === col && prevDir === 'desc') ? 'asc' : (prevCol === col && prevDir === 'asc' ? 'desc' : (col === 'mcd' ? 'asc' : 'desc'));
-          state.nepFilters.mcdSort = `${col}_${nextDir}`;
-          renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric, true);
+    // Bind header sort clicks (ignore clicks on filter dropdown trigger)
+    $$('#tblMunicipalitySummary th.sortable').forEach(th => {
+      th.addEventListener('click', (e) => {
+        if (e.target.closest('.xf-trigger')) return;
+        const col = th.dataset.sort;
+        const [prevCol, prevDir] = (state.nepFilters.mcdSort || 'accomp_desc').split('_');
+        const nextDir = (prevCol === col && prevDir === 'desc') ? 'asc' : (prevCol === col && prevDir === 'asc' ? 'desc' : (col === 'mcd' ? 'asc' : 'desc'));
+        state.nepFilters.mcdSort = `${col}_${nextDir}`;
+        renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric);
+      });
+    });
+
+    // Bind Excel-style column filter dropdown triggers
+    $$('#tblMunicipalitySummary .xf-trigger').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const def = colDefs.find(c => c.key === btn.dataset.xfCol);
+        if (!def) return;
+        openExcelColFilterPopover(btn, {
+          colDef: def,
+          allRows: searchBase,
+          filterMap: state.colFilters.mcd,
+          colDefs,
+          onApply: () => renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric)
         });
       });
+    });
 
-      // Bind header column filters (preserves focus smoothly!)
-      const reFilter = () => renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric, true);
-      const inpMcd = $('#mcdColFilterMcd');
-      if (inpMcd) inpMcd.addEventListener('input', (e) => {
-        state.nepFilters.mcdColMcd = e.target.value;
-        e.target.classList.toggle('active-filter', Boolean(e.target.value.trim()));
-        reFilter();
-      });
-      const bindSel = (id, key) => {
-        const el = $(id);
-        if (!el) return;
-        el.addEventListener('change', (e) => {
-          state.nepFilters[key] = e.target.value;
-          e.target.classList.toggle('active-filter', e.target.value !== 'ALL');
-          reFilter();
-        });
-      };
-      bindSel('#mcdColFilterMarpo', 'mcdMarpoTag');
-      bindSel('#mcdColFilterTarget', 'mcdTargetFilter');
-      bindSel('#mcdColFilterAccomp', 'mcdAccompFilter');
-      bindSel('#mcdColFilterBalance', 'mcdBalanceFilter');
-      bindSel('#mcdColFilterProgress', 'mcdStatus');
-      bindSel('#mcdColFilterLhs', 'mcdLhsFilter');
-
-      const btnClr = $('#mcdColFilterClear');
-      if (btnClr) btnClr.addEventListener('click', () => {
-        Object.assign(state.nepFilters, {
-          mcdSearch: '', mcdColMcd: '', mcdStatus: 'ALL', mcdMarpoTag: 'ALL',
-          mcdTargetFilter: 'ALL', mcdAccompFilter: 'ALL', mcdBalanceFilter: 'ALL', mcdLhsFilter: 'ALL', mcdSort: 'accomp_desc'
-        });
-        if ($('#mcdSummarySearch')) $('#mcdSummarySearch').value = '';
-        renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric, false);
-      });
-    }
+    const btnClr = $('#mcdColFilterClear');
+    if (btnClr) btnClr.addEventListener('click', () => {
+      state.colFilters.mcd = {};
+      renderMunicipalityTable(state._lastMcdRows || rows, state.nepFilters.metric);
+    });
 
     $$('#tblMunicipalitySummary .btn-mcd-drill').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -2311,11 +2478,28 @@
     paginateRenderedTable('#tblMunicipalitySummary', 10, [5, 10, 25, 50, 5000]);
   }
 
+  const CONSO_COL_DEFS = [
+    { key: 'lhid', label: 'LHID', getVal: r => r.lhid },
+    { key: 'province', label: 'Province', getVal: r => r.province },
+    { key: 'mcd', label: 'Municipality', getVal: r => r.mcd },
+    { key: 'barangay', label: 'Barangay', getVal: r => r.barangay },
+    { key: 'lo', label: 'Landowner', getVal: r => r.lo },
+    { key: 'moa', label: 'MOA', getVal: r => r.moa },
+    { key: 'area', label: 'Area (Has.)', num: true, getVal: r => fmtArea(r.area) },
+    { key: 'marpo', label: 'MARPO', getVal: r => r.marpo },
+    { key: 'program', label: 'Program', getVal: r => r.program },
+    { key: 'milestone', label: 'Milestone', getVal: r => r.milestone },
+    { key: 'date', label: 'Date', getVal: r => r.date ? fmtDateDisplay(r.date) : '' },
+    { key: 'remarks', label: 'Remarks', getVal: r => r.remarks }
+  ];
+
   function renderConsoLedger(conso) {
     const q = state.nepFilters.search.trim().toLowerCase();
-    const filtered = q ? conso.filter(r =>
+    const searchBase = q ? conso.filter(r =>
       `${r.lhid} ${r.title} ${r.lo} ${r.province} ${r.mcd} ${r.barangay} ${r.marpo} ${r.milestone} ${r.program} ${r.remarks}`.toLowerCase().includes(q)
     ) : conso;
+    const filtered = applyExcelColFilters(searchBase, state.colFilters.conso, CONSO_COL_DEFS);
+    const activeColCount = Object.keys(state.colFilters.conso).length;
 
     state._lastConsoFiltered = filtered;
     const total = filtered.length;
@@ -2325,13 +2509,22 @@
     const start = (state.nepFilters.page - 1) * ps;
     const slice = filtered.slice(start, start + ps);
 
-    $('#consoLedgerMeta').textContent = `Showing ${total ? start + 1 : 0}–${Math.min(start + ps, total)} of ${fmtInt(total)} landholdings (${fmtArea(filtered.reduce((s, r) => s + r.area, 0))} has)`;
+    const metaEl = $('#consoLedgerMeta');
+    metaEl.innerHTML = `Showing ${total ? start + 1 : 0}–${Math.min(start + ps, total)} of ${fmtInt(total)} landholdings (${fmtArea(filtered.reduce((s, r) => s + r.area, 0))} has)${activeColCount ? ` <button type="button" class="xf-clear-chip" id="btnClearConsoCols">Clear ${activeColCount} Column Filter${activeColCount > 1 ? 's' : ''} &times;</button>` : ''}`;
+    if ($('#btnClearConsoCols')) {
+      $('#btnClearConsoCols').addEventListener('click', () => {
+        state.colFilters.conso = {};
+        state.nepFilters.page = 1;
+        renderConsoLedger(conso);
+      });
+    }
 
-    $('#tblConsoLedger').innerHTML = `
+    const tbl = $('#tblConsoLedger');
+    tbl.classList.add('excel-filter-table');
+    tbl.innerHTML = `
       <thead>
         <tr>
-          <th>LHID</th><th>Province</th><th>Municipality</th><th>Barangay</th><th>Landowner</th>
-          <th>MOA</th><th class="num">Area (Has.)</th><th>MARPO</th><th>Program</th><th>Milestone</th><th>Date</th><th>Remarks</th>
+          ${CONSO_COL_DEFS.map(cd => buildExcelTh(cd, state.colFilters.conso[cd.key] instanceof Set)).join('')}
         </tr>
       </thead>
       <tbody>
@@ -2353,6 +2546,21 @@
         `).join('') : '<tr><td colspan="12" style="text-align:center;padding:24px;" class="muted">No matching Conso records.</td></tr>'}
       </tbody>
     `;
+
+    $$('#tblConsoLedger .xf-trigger').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const def = CONSO_COL_DEFS.find(c => c.key === btn.dataset.xfCol);
+        if (!def) return;
+        openExcelColFilterPopover(btn, {
+          colDef: def,
+          allRows: searchBase,
+          filterMap: state.colFilters.conso,
+          colDefs: CONSO_COL_DEFS,
+          onApply: () => { state.nepFilters.page = 1; renderConsoLedger(conso); }
+        });
+      });
+    });
 
     renderPagination(
       '#consoPagination',
@@ -2864,11 +3072,27 @@
     paginateRenderedTable('#tblOptStatus', 10, [5, 10, 15, 25, 50, 5000]);
   }
 
+  const OPT_COL_DEFS = [
+    { key: 'lhid', label: 'LHID', getVal: r => r.lhid },
+    { key: 'province', label: 'Province', getVal: r => r.province },
+    { key: 'mcd', label: 'Municipality', getVal: r => r.mcd },
+    { key: 'lo', label: 'Landowner', getVal: r => r.lo },
+    { key: 'moa', label: 'MOA', getVal: r => r.moa },
+    { key: 'carpable', label: 'CARPable (Has.)', num: true, getVal: r => fmtArea(r.carpable) },
+    { key: 'work', label: 'Workability', getVal: r => r.problematic === 1 ? 'Problematic' : 'Workable' },
+    { key: 'raw', label: 'Raw CurrentStatus', getVal: r => r.rawStatus },
+    { key: 'hCode', label: 'Highest Code', getVal: r => r.hCode, sortVals: (a, b) => codeRank(a) - codeRank(b) },
+    { key: 'hDate', label: 'Highest Code Date', getVal: r => r.hDate ? fmtDateDisplay(r.hDate) : '' },
+    { key: 'desc', label: 'Status Description', getVal: r => CODE_DESCRIPTIONS[r.hCode] || r.hCode }
+  ];
+
   function renderOptLedger(rows) {
     const q = state.optFilters.search.trim().toLowerCase();
-    const filtered = q ? rows.filter(r =>
+    const searchBase = q ? rows.filter(r =>
       `${r.lhid} ${r.title} ${r.lo} ${r.province} ${r.mcd} ${r.barangay} ${r.hCode} ${r.rawStatus} ${r.moa}`.toLowerCase().includes(q)
     ) : rows;
+    const filtered = applyExcelColFilters(searchBase, state.colFilters.opt, OPT_COL_DEFS);
+    const activeColCount = Object.keys(state.colFilters.opt).length;
     state._lastOptFiltered = filtered;
 
     const total = filtered.length;
@@ -2878,14 +3102,21 @@
     const start = (state.optFilters.page - 1) * ps;
     const slice = filtered.slice(start, start + ps);
 
-    $('#optLedgerMeta').textContent = `Showing ${total ? start + 1 : 0}–${Math.min(start + ps, total)} of ${fmtInt(total)} landholdings (${fmtArea(filtered.reduce((s, r) => s + r.carpable, 0))} CARPable has)`;
+    $('#optLedgerMeta').innerHTML = `Showing ${total ? start + 1 : 0}–${Math.min(start + ps, total)} of ${fmtInt(total)} landholdings (${fmtArea(filtered.reduce((s, r) => s + r.carpable, 0))} CARPable has)${activeColCount ? ` <button type="button" class="xf-clear-chip" id="btnClearOptCols">Clear ${activeColCount} Column Filter${activeColCount > 1 ? 's' : ''} &times;</button>` : ''}`;
+    if ($('#btnClearOptCols')) {
+      $('#btnClearOptCols').addEventListener('click', () => {
+        state.colFilters.opt = {};
+        state.optFilters.page = 1;
+        renderOptLedger(rows);
+      });
+    }
 
-    $('#tblOptLedger').innerHTML = `
+    const tbl = $('#tblOptLedger');
+    tbl.classList.add('excel-filter-table');
+    tbl.innerHTML = `
       <thead>
         <tr>
-          <th>LHID</th><th>Province</th><th>Municipality</th><th>Landowner</th><th>MOA</th>
-          <th class="num">CARPable (Has.)</th><th>Workability</th><th>Raw CurrentStatus</th>
-          <th>Highest Code</th><th>Highest Code Date</th><th>Status Description</th>
+          ${OPT_COL_DEFS.map(cd => buildExcelTh(cd, state.colFilters.opt[cd.key] instanceof Set)).join('')}
         </tr>
       </thead>
       <tbody>
@@ -2912,6 +3143,21 @@
         }).join('') : '<tr><td colspan="11" style="text-align:center;padding:24px;" class="muted">No matching Optool Balance records.</td></tr>'}
       </tbody>
     `;
+
+    $$('#tblOptLedger .xf-trigger').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const def = OPT_COL_DEFS.find(c => c.key === btn.dataset.xfCol);
+        if (!def) return;
+        openExcelColFilterPopover(btn, {
+          colDef: def,
+          allRows: searchBase,
+          filterMap: state.colFilters.opt,
+          colDefs: OPT_COL_DEFS,
+          onApply: () => { state.optFilters.page = 1; renderOptLedger(rows); }
+        });
+      });
+    });
 
     renderPagination(
       '#optPagination',
@@ -3244,7 +3490,7 @@
 
   // ==================== TAB 4: EXECUTIVE BRIEF ====================
   function renderExecutiveBrief() {
-    $('#execDateLine').textContent = `Source: Google Sheets ("LAD Accomplishment per MARPO") • Optool Balance: Downloaded from OpTool as of November 28, 2026 • Synced: ${new Date(state.meta.syncedAt).toLocaleString()}`;
+    $('#execDateLine').textContent = `NEP Target vs. Accomplishment: January – November 21, 2026 • Optool Balance: Downloaded from OpTool as of November 28, 2026 • Synced: ${new Date(state.meta.syncedAt).toLocaleString()}`;
 
     const consoAccompAll = state.conso.filter(isAccomplished);
     const consoArea = consoAccompAll.reduce((s, r) => s + r.area, 0);
@@ -3485,20 +3731,20 @@
     // Tabs & Sidebar Navigation
     const TAB_META = {
       nep: {
-        title: 'NEP Target vs. Accomplishment',
-        sub: 'Consolidated per Milestone &amp; MARPO • Source: <strong>Conso</strong> &amp; <strong>NEP(CY2026 Target)</strong>'
+        titleHtml: 'NEP Target vs. Accomplishment <span class="title-period">(January – November 21, 2026)</span>',
+        sub: 'Reporting Period: <strong>January – November 21, 2026</strong> • Consolidated per Milestone &amp; MARPO • Source: <strong>Conso</strong> &amp; <strong>NEP(CY2026 Target)</strong>'
       },
       optool: {
-        title: 'Optool Balance Analytics',
+        titleHtml: 'Optool Balance Analytics',
         sub: 'Summary per Province &amp; Current Status (Highest Code &amp; Date) • <strong>Downloaded from OpTool as of November 28, 2026</strong>'
       },
       pincs: {
-        title: 'PINCs — Problems, Issues & Concerns',
+        titleHtml: 'PINCs — Problems, Issues &amp; Concerns',
         sub: 'Consolidated live from all 6 provincial <strong>Pincs(...)</strong> sheets in Google Sheets'
       },
       executive: {
-        title: 'December 2 Executive Brief',
-        sub: 'Presentation-Ready Summary for DAR Region VIII Management'
+        titleHtml: 'December 2 Executive Brief',
+        sub: 'Presentation-Ready Summary for DAR Region VIII Management • NEP Period: <strong>January – November 21, 2026</strong>'
       }
     };
 
@@ -3508,6 +3754,7 @@
     }
 
     function switchTab(tabKey) {
+      closeExcelColFilter();
       $$('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabKey));
       $$('.fs-dock-btn[data-fs-tab]').forEach(b => b.classList.toggle('active', b.dataset.fsTab === tabKey));
       $$('.mob-nav-btn[data-mob-tab]').forEach(b => b.classList.toggle('active', b.dataset.mobTab === tabKey));
@@ -3516,7 +3763,7 @@
       const panel = $('#tab-' + tabKey);
       if (panel) panel.classList.add('active');
       if (TAB_META[tabKey]) {
-        $('#pageTitle').textContent = TAB_META[tabKey].title;
+        $('#pageTitle').innerHTML = TAB_META[tabKey].titleHtml;
         $('#pageSubtitle').innerHTML = TAB_META[tabKey].sub;
       }
       closeMobileSidebar();
@@ -3669,7 +3916,9 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (document.body.classList.contains('has-report-fs')) {
+        if (activeXfPopover) {
+          closeExcelColFilter();
+        } else if (document.body.classList.contains('has-report-fs')) {
           exitAnyReportFullscreen();
         } else if (document.body.classList.contains('all-reports-fs')) {
           exitAllReportsFullscreen();
@@ -3794,9 +4043,12 @@
     $('#chkIncludeBlankMarpo').addEventListener('change', e => { state.nepFilters.includeBlankMarpo = e.target.checked; renderNepTab(); });
     $('#consoSearch').addEventListener('input', e => { state.nepFilters.search = e.target.value; state.nepFilters.page = 1; renderConsoLedger(getFilteredConso()); });
     $('#btnNepReset').addEventListener('click', () => {
-      Object.assign(state.nepFilters, { province: 'ALL', program: 'ALL', milestone: 'ALL', marpo: 'ALL', remarks: [], search: '', page: 1 });
+      Object.assign(state.nepFilters, { province: 'ALL', program: 'ALL', milestone: 'ALL', marpo: 'ALL', remarks: [], search: '', mcdSearch: '', page: 1 });
+      state.colFilters.mcd = {};
+      state.colFilters.conso = {};
       $('#nepProvFilter').value = 'ALL'; $('#nepProgFilter').value = 'ALL'; $('#nepMileFilter').value = 'ALL'; $('#nepMarpoFilter').value = 'ALL';
       if ($('#nepRemarksSearch')) $('#nepRemarksSearch').value = '';
+      if ($('#mcdSummarySearch')) $('#mcdSummarySearch').value = '';
       $('#consoSearch').value = '';
       renderNepTab();
     });
@@ -3878,6 +4130,7 @@
     $('#optSearch').addEventListener('input', e => { state.optFilters.search = e.target.value; state.optFilters.page = 1; renderOptLedger(getFilteredOptool()); });
     $('#btnOptReset').addEventListener('click', () => {
       Object.assign(state.optFilters, { province: 'ALL', mcd: 'ALL', stage: 'ALL', codes: [], prob: 'ALL', year: 'ALL', search: '', page: 1 });
+      state.colFilters.opt = {};
       $('#optProvFilter').value = 'ALL'; populateOptMcd(); $('#optMcdFilter').value = 'ALL'; $('#optStageFilter').value = 'ALL';
       if ($('#optCodeSearch')) $('#optCodeSearch').value = '';
       renderOptCodeMultiList();
