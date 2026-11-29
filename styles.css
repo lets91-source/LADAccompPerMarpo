@@ -1564,7 +1564,18 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
 .donut-item.active { background: #eff6ff; border-color: #0284c7; }
 .donut-item.dimmed { opacity: 0.28; filter: grayscale(100%); }
 .donut-item.dimmed:hover { opacity: 0.68; filter: grayscale(30%); }
-.donut-prov { font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 8px; white-space: nowrap; }
+.donut-prov {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 6px;
+  line-height: 1.2;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
 .donut-sub { font-size: 11px; color: #64748b; margin-top: 7px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Quick Insights Card with Interactive DAR Region VIII Map */

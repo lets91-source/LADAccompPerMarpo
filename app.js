@@ -1366,8 +1366,8 @@
   function renderProvincialColumnChart(provPerf, metric) {
     const wrap = $('#chartProvincialPerf');
     const f = state.nepFilters;
-    const W = 560, H = 318;
-    const padL = 56, padR = 16, padT = 26, padB = 58;
+    const W = 580, H = 330;
+    const padL = 56, padR = 16, padT = 26, padB = 68;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -1452,16 +1452,20 @@
       const pillFill = p.pct >= 70 ? '#dcfce7' : p.pct > 0 ? '#e0f2fe' : '#f1f5f9';
       const pillStroke = p.pct >= 70 ? '#86efac' : p.pct > 0 ? '#7dd3fc' : '#cbd5e1';
       const pillText = p.pct >= 70 ? '#15803d' : p.pct > 0 ? '#0369a1' : '#64748b';
+      const labelWords = String(p.label || '').split(' ');
+      const labelSvg = labelWords.length > 1
+        ? `<text x="${cx.toFixed(1)}" y="${H - 47}" text-anchor="middle" fill="#1e293b" font-size="11" font-weight="700"><tspan x="${cx.toFixed(1)}" dy="0">${esc(labelWords[0])}</tspan><tspan x="${cx.toFixed(1)}" dy="12.5">${esc(labelWords.slice(1).join(' '))}</tspan></text>`
+        : `<text x="${cx.toFixed(1)}" y="${H - 40}" text-anchor="middle" fill="#1e293b" font-size="11.5" font-weight="700">${esc(p.label)}</text>`;
       return `
         <g class="vbar-group ${cls}" data-prov="${esc(p.province)}">
-          <rect class="vbar-hit" x="${(padL + groupW * idx + 3).toFixed(1)}" y="${padT - 8}" width="${(groupW - 6).toFixed(1)}" height="${plotH + 58}" rx="6" fill="transparent"/>
+          <rect class="vbar-hit" x="${(padL + groupW * idx + 3).toFixed(1)}" y="${padT - 8}" width="${(groupW - 6).toFixed(1)}" height="${plotH + 68}" rx="6" fill="transparent"/>
           <rect x="${tX.toFixed(1)}" y="${tY.toFixed(1)}" width="${barW}" height="${tH.toFixed(1)}" rx="4" fill="#dc2626"/>
           <text x="${(tX + barW / 2).toFixed(1)}" y="${(tY - 5).toFixed(1)}" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-weight="700">${fmtUnitCompact(p.target, metric)}</text>
           <rect x="${aX.toFixed(1)}" y="${aY.toFixed(1)}" width="${barW}" height="${aH.toFixed(1)}" rx="4" fill="#16a34a"/>
           <text x="${(aX + barW / 2).toFixed(1)}" y="${(aY - 5).toFixed(1)}" text-anchor="middle" fill="#15803d" font-size="10.5" font-weight="700">${fmtUnitCompact(p.accomp, metric)}</text>
-          <text x="${cx.toFixed(1)}" y="${H - 34}" text-anchor="middle" fill="#1e293b" font-size="11.5" font-weight="700">${esc(p.label)}</text>
-          <rect x="${(cx - pillW / 2).toFixed(1)}" y="${H - 25}" width="${pillW.toFixed(1)}" height="17" rx="8.5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="0.9"/>
-          <text x="${cx.toFixed(1)}" y="${H - 13.5}" text-anchor="middle" fill="${pillText}" font-size="9.8" font-weight="800">${pctLabel}</text>
+          ${labelSvg}
+          <rect x="${(cx - pillW / 2).toFixed(1)}" y="${H - 24}" width="${pillW.toFixed(1)}" height="17" rx="8.5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="0.9"/>
+          <text x="${cx.toFixed(1)}" y="${H - 12.5}" text-anchor="middle" fill="${pillText}" font-size="9.8" font-weight="800">${pctLabel}</text>
         </g>
       `;
     }).join('');
