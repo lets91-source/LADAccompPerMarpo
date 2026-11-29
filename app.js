@@ -102,10 +102,21 @@
 
   const OFFICIAL_PROGRAMS = [
     'REGULAR LAD',
-    'EO 75 LANDHOLDINGS',
     'DOCUMENTATION OF DNYD',
-    'REDOCUMENTATION OF DNYP/FSD LANDS'
+    'DOCUMENTATION DNYP'
   ];
+
+  const EXCLUDED_PROGRAMS = new Set([
+    'EO 75 LANDHOLDINGS',
+    'EO 75'
+  ]);
+
+  function normProgram(p) {
+    const s = String(p || '').trim().toUpperCase();
+    if (!s) return '';
+    if (s.includes('DNYP') || s.startsWith('REDOCUMENTATION')) return 'DOCUMENTATION DNYP';
+    return s;
+  }
 
   const STAGE_META = {
     'Pre-Documentation':     { color: '#64748b', codes: '1.0 – 2.c', order: 1 },
@@ -455,7 +466,7 @@
         lotNo: fixMojibake(r[13]),
         marpo,
         arbs: num(r[15]),
-        program: String(r[16] || '').trim().toUpperCase(),
+        program: normProgram(r[16]),
         milestone,
         date: excelSerialToISO(r[18]),
         remarks: fixMojibake(r[19])
@@ -495,7 +506,7 @@
           province: normProvince(r[0]),
           mcd: fixMojibake(r[1]).toUpperCase(),
           marpo: fixMojibake(r[2]).toUpperCase(),
-          program: String(r[3] || '').trim().toUpperCase(),
+          program: normProgram(r[3]),
           milestone: String(r[4] || '').trim().toUpperCase(),
           targetYear: String(r[5] || '').trim(),
           targetArea: num(r[6]),
@@ -787,8 +798,14 @@
     // 1. Programs owned by selected Province
     const progSet = new Set();
     if (prov === 'ALL') OFFICIAL_PROGRAMS.forEach(p => progSet.add(p));
-    provConso.forEach(r => { if (r.program) progSet.add(r.program); });
-    provNep.forEach(r => { if (r.program) progSet.add(r.program); });
+    provConso.forEach(r => {
+      const p = normProgram(r.program);
+      if (p && !EXCLUDED_PROGRAMS.has(p)) progSet.add(p);
+    });
+    provNep.forEach(r => {
+      const p = normProgram(r.program);
+      if (p && !EXCLUDED_PROGRAMS.has(p)) progSet.add(p);
+    });
     if (provConso.some(r => r.milestone === 'LEASEHOLD') || provNep.some(r => r.milestone === 'LEASEHOLD')) {
       progSet.add('NON-LAD');
     }
@@ -799,7 +816,7 @@
     // 2. Milestones owned by selected Province (+ Program) — exclude Program names and removed milestones
     const isValidMilestone = (m) => {
       const v = String(m || '').trim().toUpperCase();
-      return Boolean(v) && !OFFICIAL_PROGRAMS.includes(v) && !EXCLUDED_MILESTONES.has(v);
+      return Boolean(v) && !OFFICIAL_PROGRAMS.includes(v) && !EXCLUDED_PROGRAMS.has(v) && !EXCLUDED_MILESTONES.has(v);
     };
     const progConso = provConso.filter(r => matchesProgramFilter(r, f.program, false));
     const progNep = provNep.filter(r => matchesProgramFilter(r, f.program, true));
@@ -3842,7 +3859,7 @@
       state.meta = Object.assign({}, state.meta, cached.meta);
     }
 
-    state.conso = baseConso.map(r => Object.assign({}, r, { province: normProvince(r.province) }));
+    state.conso = baseConso.map(r => Object.assign({}, r, { province: normProvince(r.province), program: normProgram(r.program) }));
     state.optool = baseOptool.map(r => Object.assign({}, r, { province: normProvince(r.province) }));
     state.pincs = basePincs.map(r => Object.assign({}, r, { province: normProvince(r.province) }));
 
