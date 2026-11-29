@@ -23,7 +23,7 @@
     'Pincs(So.Leyte)': '10004583'
   };
   const STORAGE_NEP_KEY = 'dar_r8_nep_overrides_v1';
-  const STORAGE_CACHE_KEY = 'dar_r8_synced_cache_v4';
+  const STORAGE_CACHE_KEY = 'dar_r8_synced_cache_v5';
 
   const OFFICIAL_PROVINCES = [
     'BILIRAN',
@@ -103,7 +103,7 @@
   const OFFICIAL_PROGRAMS = [
     'REGULAR LAD',
     'DOCUMENTATION OF DNYD',
-    'DOCUMENTATION DNYP'
+    'DOCUMENTATION OF DNYP'
   ];
 
   const EXCLUDED_PROGRAMS = new Set([
@@ -114,7 +114,8 @@
   function normProgram(p) {
     const s = String(p || '').trim().toUpperCase();
     if (!s) return '';
-    if (s.includes('DNYP') || s.startsWith('REDOCUMENTATION')) return 'DOCUMENTATION DNYP';
+    if (s.includes('DNYP') || s.startsWith('REDOCUMENTATION')) return 'DOCUMENTATION OF DNYP';
+    if (s.includes('DNYD')) return 'DOCUMENTATION OF DNYD';
     return s;
   }
 
@@ -478,8 +479,9 @@
   function parseNepRows(rows) {
     if (!rows || rows.length < 2) return [];
     const hdr = rows[0].map(h => String(h || '').trim().toLowerCase());
-    // Detect "NEP(CY2026 Target)" format: Province_Code, Province, LHS, AREA, ARBs, Year, Milestone
+    // Detect "NEP(CY2026 Target)" format: Province_Code, Province, LHS, AREA, ARBs, Year, Milestone, Program
     const isCy2026Format = hdr[0] === 'province_code' || (hdr[2] === 'lhs' && hdr[3] === 'area');
+    const progColIdx = hdr.indexOf('program') >= 0 ? hdr.indexOf('program') : 7;
 
     const out = [];
     for (let i = 1; i < rows.length; i++) {
@@ -488,17 +490,23 @@
       if (isCy2026Format) {
         const prov = normProvince(r[0] || r[1]);
         const milestone = String(r[6] || '').trim().toUpperCase();
-        if (!prov && !milestone) continue;
+        const program = normProgram(r[progColIdx]);
+        const targetArea = num(r[3]);
+        const targetLHs = num(r[2]);
+        const targetARBs = num(r[4]);
+        if (!prov && !milestone && !program) continue;
+        // Skip placeholder province rows that have no milestone, no program, and all 0 targets
+        if (!milestone && !program && targetArea === 0 && targetLHs === 0 && targetARBs === 0) continue;
         out.push({
           province: prov,
           mcd: '',
           marpo: '',
-          program: '',
+          program,
           milestone,
           targetYear: String(r[5] || '2026').trim(),
-          targetArea: num(r[3]),
-          targetLHs: num(r[2]),
-          targetARBs: num(r[4]),
+          targetArea,
+          targetLHs,
+          targetARBs,
           remarks: ''
         });
       } else {
@@ -776,17 +784,20 @@
   function matchesProgramFilter(r, selectedProg, isNepRow) {
     if (!selectedProg || selectedProg === 'ALL') return true;
     const m = String(r.milestone || '').trim().toUpperCase();
+    const p = normProgram(r.program);
     if (isNonLadProgram(selectedProg)) {
-      if (isNepRow) return m === 'LEASEHOLD';
-      return m === 'LEASEHOLD' || r.program === selectedProg;
+      if (isNepRow) return m === 'LEASEHOLD' || p === 'NON-LAD';
+      return m === 'LEASEHOLD' || p === selectedProg;
     }
-    // Any LAD program (e.g. REGULAR LAD, EO 75, DNYD, DNYP/FSD) excludes Non-LAD (LEASEHOLD)
+    // Any LAD program (REGULAR LAD, DOCUMENTATION OF DNYD, DOCUMENTATION OF DNYP) excludes Non-LAD (LEASEHOLD)
     if (m === 'LEASEHOLD') return false;
     if (isNepRow) {
-      if (r.program && r.program !== selectedProg) return false;
+      const nepHasPrograms = state.nep.some(x => Boolean(normProgram(x.program)));
+      if (nepHasPrograms) return p === selectedProg;
+      if (p && p !== selectedProg) return false;
       return true;
     }
-    return (r.program || '(UNSPECIFIED)') === selectedProg;
+    return (p || '(UNSPECIFIED)') === selectedProg;
   }
 
   function syncNepCascadingFilters() {
