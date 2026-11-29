@@ -1908,26 +1908,27 @@
     const totBal = Math.max(0, totTarget - totAccomp);
     const totArea = rows.reduce((s, r) => s + r.accompArea, 0);
     const totLHs = rows.reduce((s, r) => s + r.accompLHs, 0);
-    const totARBs = rows.reduce((s, r) => s + r.accompARBs, 0);
 
     const showScoreCol = (state.nepFilters.marpoRankBy || 'weighted') === 'weighted';
 
+    tbl.classList.add('grouped-hdr-table');
     tbl.innerHTML = `
       <thead>
         <tr>
-          <th>#</th>
-          <th>MARPO</th>
-          <th>Province</th>
-          <th>Municipalities</th>
-          ${showScoreCol ? '<th class="num">Award Score</th>' : ''}
-          <th class="num">Downloaded Target</th>
-          <th class="num">Accomplishment</th>
-          <th class="num">Balance</th>
-          <th class="num">% Accomp.</th>
-          <th class="num">LHs</th>
-          <th class="num">Area (Has.)</th>
-          <th class="num">ARBs</th>
-          <th class="no-print">Action</th>
+          <th rowspan="2">#</th>
+          <th rowspan="2">MARPO</th>
+          <th rowspan="2">Province</th>
+          <th rowspan="2">Municipalities</th>
+          ${showScoreCol ? '<th rowspan="2" class="num">Award Score</th>' : ''}
+          <th rowspan="2" class="num">Downloaded Target</th>
+          <th colspan="2" class="th-group-hdr">Accomplishment</th>
+          <th rowspan="2" class="num">Balance</th>
+          <th rowspan="2" class="num">% Accomp.</th>
+          <th rowspan="2" class="no-print">Action</th>
+        </tr>
+        <tr class="th-sub-row">
+          <th class="num th-sub-col">LHs</th>
+          <th class="num th-sub-col">Area (Has)</th>
         </tr>
       </thead>
       <tbody>
@@ -1958,12 +1959,10 @@
                 <td title="${esc(mcds.join(', '))}">${esc(mcdLabel)}</td>
                 ${showScoreCol ? `<td class="num"><strong>${isBlank ? '—' : (r.weightedScore || 0).toFixed(1)}</strong></td>` : ''}
                 <td class="num val-target">${fmtMetric(r.target, metric)}</td>
-                <td class="num val-accomp">${fmtMetric(r.accomp, metric)}</td>
+                <td class="num val-accomp">${fmtInt(r.accompLHs)}</td>
+                <td class="num val-accomp">${fmtAreaShort(r.accompArea)} Has</td>
                 <td class="num val-balance">${fmtMetric(bal, metric)}</td>
                 <td class="num">${pct === null ? '—' : pct.toFixed(1) + '%'}</td>
-                <td class="num">${fmtInt(r.accompLHs)}</td>
-                <td class="num">${fmtArea(r.accompArea)}</td>
-                <td class="num">${fmtInt(r.accompARBs)}</td>
                 <td class="no-print"><button class="btn btn-sm btn-outline btn-drill" data-marpo="${esc(r.marpo)}">View LHs</button></td>
               </tr>
             `;
@@ -1974,12 +1973,10 @@
         <tr>
           <td colspan="${showScoreCol ? 5 : 4}">TOTAL (${rows.length} MARPO Groups)</td>
           <td class="num">${fmtMetric(totTarget, metric)}</td>
-          <td class="num">${fmtMetric(totAccomp, metric)}</td>
+          <td class="num">${fmtInt(totLHs)}</td>
+          <td class="num">${fmtAreaShort(totArea)} Has</td>
           <td class="num">${fmtMetric(totBal, metric)}</td>
           <td class="num">${fmtPct(totAccomp, totTarget) === null ? '—' : fmtPct(totAccomp, totTarget).toFixed(1) + '%'}</td>
-          <td class="num">${fmtInt(totLHs)}</td>
-          <td class="num">${fmtArea(totArea)}</td>
-          <td class="num">${fmtInt(totARBs)}</td>
           <td class="no-print"></td>
         </tr>
       </tfoot>
