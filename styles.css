@@ -1482,7 +1482,8 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
   white-space: normal !important;
   word-break: break-word;
   line-height: 1.25;
-  vertical-align: middle;
+  vertical-align: top;
+  text-align: center !important;
 }
 .data-table.milestone-table .th-unit {
   font-weight: 600;
