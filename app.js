@@ -1686,7 +1686,11 @@
       });
     });
 
-    paginateRenderedTable('#tblMilestoneSummary', 10, [5, 10, 25, 5000]);
+    // No pagination on LAD Milestone Summary (only 6 rows — show all cleanly)
+    const oldMilePag = $('#tblMilestoneSummary').closest('.table-wrap');
+    if (oldMilePag && oldMilePag.nextElementSibling && oldMilePag.nextElementSibling.classList.contains('pagination-bar')) {
+      oldMilePag.nextElementSibling.remove();
+    }
   }
 
   function ribbonMedalSvg(rank) {
