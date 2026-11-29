@@ -1880,6 +1880,7 @@
             ${cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}
             <th class="num">Total Accomp.</th>
             <th class="num">Downloaded Target</th>
+            <th class="num">Balance</th>
           </tr>
         </thead>
         <tbody>
@@ -1893,6 +1894,7 @@
               }).join('')}
               <td class="num"><strong>${fmtMetric(r.accomp, metric)}</strong></td>
               <td class="num">${fmtMetric(r.target, metric)}</td>
+              <td class="num val-balance">${fmtMetric(Math.max(0, r.target - r.accomp), metric)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -1903,6 +1905,7 @@
 
     const totTarget = rows.reduce((s, r) => s + r.target, 0);
     const totAccomp = rows.reduce((s, r) => s + r.accomp, 0);
+    const totBal = Math.max(0, totTarget - totAccomp);
     const totArea = rows.reduce((s, r) => s + r.accompArea, 0);
     const totLHs = rows.reduce((s, r) => s + r.accompLHs, 0);
     const totARBs = rows.reduce((s, r) => s + r.accompARBs, 0);
@@ -1919,6 +1922,7 @@
           ${showScoreCol ? '<th class="num">Award Score</th>' : ''}
           <th class="num">Downloaded Target</th>
           <th class="num">Accomplishment</th>
+          <th class="num">Balance</th>
           <th class="num">% Accomp.</th>
           <th class="num">LHs</th>
           <th class="num">Area (Has.)</th>
@@ -1934,6 +1938,7 @@
             const rank = !isBlank ? ++namedRank : 0;
             const isTop5 = rank >= 1 && rank <= 5 && r.accomp > 0;
             const pct = fmtPct(r.accomp, r.target);
+            const bal = Math.max(0, r.target - r.accomp);
             const mcds = Array.from(r.mcds);
             const mcdLabel = mcds.length > 3 ? mcds.slice(0, 3).join(', ') + ` +${mcds.length - 3}` : (mcds.join(', ') || '—');
             return `
@@ -1952,8 +1957,9 @@
                 <td>${esc(Array.from(r.provinces).join(', ') || '—')}</td>
                 <td title="${esc(mcds.join(', '))}">${esc(mcdLabel)}</td>
                 ${showScoreCol ? `<td class="num"><strong>${isBlank ? '—' : (r.weightedScore || 0).toFixed(1)}</strong></td>` : ''}
-                <td class="num">${fmtMetric(r.target, metric)}</td>
-                <td class="num"><strong>${fmtMetric(r.accomp, metric)}</strong></td>
+                <td class="num val-target">${fmtMetric(r.target, metric)}</td>
+                <td class="num val-accomp">${fmtMetric(r.accomp, metric)}</td>
+                <td class="num val-balance">${fmtMetric(bal, metric)}</td>
                 <td class="num">${pct === null ? '—' : pct.toFixed(1) + '%'}</td>
                 <td class="num">${fmtInt(r.accompLHs)}</td>
                 <td class="num">${fmtArea(r.accompArea)}</td>
@@ -1969,6 +1975,7 @@
           <td colspan="${showScoreCol ? 5 : 4}">TOTAL (${rows.length} MARPO Groups)</td>
           <td class="num">${fmtMetric(totTarget, metric)}</td>
           <td class="num">${fmtMetric(totAccomp, metric)}</td>
+          <td class="num">${fmtMetric(totBal, metric)}</td>
           <td class="num">${fmtPct(totAccomp, totTarget) === null ? '—' : fmtPct(totAccomp, totTarget).toFixed(1) + '%'}</td>
           <td class="num">${fmtInt(totLHs)}</td>
           <td class="num">${fmtArea(totArea)}</td>
@@ -4446,8 +4453,8 @@
     $('#btnExportMarpoCsv').addEventListener('click', () => {
       const rows = state._lastMarpoRows || [];
       downloadCSV('DAR_R8_MARPO_Summary.csv',
-        ['MARPO','Provinces','Municipalities','Downloaded Target Area','Accomp Area','Downloaded Target LHs','Accomp LHs','Downloaded Target ARBs','Accomp ARBs'],
-        rows.map(r => [r.marpo, Array.from(r.provinces).join('; '), Array.from(r.mcds).join('; '), r.targetArea, r.accompArea, r.targetLHs, r.accompLHs, r.targetARBs, r.accompARBs])
+        ['MARPO','Provinces','Municipalities','Award Score','Downloaded Target Area','Accomp Area','Balance Area','Downloaded Target LHs','Accomp LHs','Balance LHs','Downloaded Target ARBs','Accomp ARBs','Balance ARBs'],
+        rows.map(r => [r.marpo, Array.from(r.provinces).join('; '), Array.from(r.mcds).join('; '), r.marpo === '(UNASSIGNED / BLANK)' ? '' : (r.weightedScore || 0).toFixed(1), r.targetArea, r.accompArea, Math.max(0, r.targetArea - r.accompArea), r.targetLHs, r.accompLHs, Math.max(0, r.targetLHs - r.accompLHs), r.targetARBs, r.accompARBs, Math.max(0, r.targetARBs - r.accompARBs)])
       );
     });
     $('#btnExportConsoCsv').addEventListener('click', () => {
