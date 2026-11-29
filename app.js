@@ -1621,6 +1621,7 @@
     $('#tblMilestoneSummary').innerHTML = `
       <thead>
         <tr>
+          <th>PROGRAM</th>
           <th>MILESTONE</th>
           <th class="num">NEP TARGET ${unitHdr}</th>
           <th class="num">ACCOMPLISHMENT ${unitHdr}</th>
@@ -1635,10 +1636,15 @@
             color: '#64748b',
             icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/></svg>'
           };
+          const isNonLad = String(r.milestone || '').trim().toUpperCase() === 'LEASEHOLD';
+          const progBadge = isNonLad
+            ? '<span class="badge-prog badge-nonlad">Non-LAD</span>'
+            : '<span class="badge-prog badge-lad">LAD</span>';
           const pct = r.target > 0 ? (r.accomp / r.target) * 100 : 0;
           const bal = Math.max(0, r.target - r.accomp);
           return `
             <tr class="clickable ${state.nepFilters.milestone === r.milestone ? 'row-selected' : ''}" data-mile="${esc(r.milestone)}">
+              <td>${progBadge}</td>
               <td>
                 <div class="mile-cell">
                   <span class="mile-icon-badge" style="background:${vis.color};">${vis.icon}</span>
@@ -1660,7 +1666,7 @@
       </tbody>
       <tfoot>
         <tr>
-          <td>TOTAL (ALL MILESTONES)</td>
+          <td colspan="2">TOTAL (ALL MILESTONES)</td>
           <td class="num">${fmtCell(totTarget)}</td>
           <td class="num">${fmtCell(totAccomp)}</td>
           <td class="num">${totPct.toFixed(2)}%</td>
@@ -4380,8 +4386,8 @@
     $('#btnExportMilestoneCsv').addEventListener('click', () => {
       const rows = state._lastMileRows || [];
       downloadCSV('DAR_R8_Milestone_Summary.csv',
-        ['Milestone','NEP Target Area','Accomp Area','NEP Target LHs','Accomp LHs','NEP Target ARBs','Accomp ARBs'],
-        rows.map(r => [r.milestone, r.targetArea, r.accompArea, r.targetLHs, r.accompLHs, r.targetARBs, r.accompARBs])
+        ['Program','Milestone','NEP Target Area','Accomp Area','NEP Target LHs','Accomp LHs','NEP Target ARBs','Accomp ARBs'],
+        rows.map(r => [String(r.milestone || '').trim().toUpperCase() === 'LEASEHOLD' ? 'Non-LAD' : 'LAD', r.milestone, r.targetArea, r.accompArea, r.targetLHs, r.accompLHs, r.targetARBs, r.accompARBs])
       );
     });
     $('#btnExportMarpoCsv').addEventListener('click', () => {
