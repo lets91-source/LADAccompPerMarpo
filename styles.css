@@ -1467,7 +1467,7 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
 
 /* Milestone Summary Table with Colored Circular Icons */
 .data-table.milestone-table {
-  font-size: 12px;
+  font-size: 12.2px;
   width: 100%;
 }
 .table-body-flush > .table-wrap {
@@ -1477,22 +1477,36 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
 .data-table.milestone-table th.num {
   background: #f8fafc;
   color: #334155;
-  font-size: 9.8px;
-  padding: 8px 6px;
+  font-size: 10px;
+  padding: 10px 8px;
   white-space: normal !important;
   word-break: break-word;
-  line-height: 1.2;
-  vertical-align: bottom;
+  line-height: 1.25;
+  vertical-align: middle;
 }
-.data-table.milestone-table td { padding: 9px 6px; border-bottom: 1px solid #eef2f6; }
-.data-table.milestone-table tfoot td { padding: 9px 6px; font-size: 11.8px; }
+.data-table.milestone-table .th-unit {
+  font-weight: 600;
+  color: #64748b;
+  font-size: 9.5px;
+}
+.data-table.milestone-table th.col-center,
+.data-table.milestone-table td.col-center {
+  text-align: center;
+}
+.data-table.milestone-table th:first-child,
+.data-table.milestone-table td:first-child { padding-left: 12px; }
+.data-table.milestone-table th:last-child,
+.data-table.milestone-table td:last-child { padding-right: 14px; }
+.data-table.milestone-table td { padding: 10px 8px; border-bottom: 1px solid #eef2f6; vertical-align: middle; }
+.data-table.milestone-table tfoot td { padding: 10px 8px; font-size: 12px; vertical-align: middle; }
 .badge-prog {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 6px;
+  min-width: 58px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 9.8px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -1507,9 +1521,9 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
   color: #92400e;
   border: 1px solid #fcd34d;
 }
-.mile-cell { display: flex; align-items: center; gap: 6px; font-weight: 600; color: #1e293b; line-height: 1.25; }
+.mile-cell { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #1e293b; line-height: 1.25; }
 .mile-icon-badge {
-  width: 23px; height: 23px;
+  width: 24px; height: 24px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -1518,12 +1532,12 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
   flex-shrink: 0;
   box-shadow: 0 2px 5px rgba(15, 23, 42, 0.14);
 }
-.mile-pct-wrap { display: inline-flex; align-items: center; gap: 5px; justify-content: flex-end; min-width: 82px; }
-.mile-pct-track { width: 32px; height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+.mile-pct-wrap { display: inline-flex; align-items: center; gap: 6px; justify-content: center; min-width: 90px; }
+.mile-pct-track { width: 38px; height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
 .mile-pct-fill { display: block; height: 100%; background: #16a34a; border-radius: 999px; transition: width 0.35s ease; }
 .val-target { font-weight: 700; color: #b91c1c; }
 .val-accomp { font-weight: 700; color: #0b8a3e; }
-.val-pct { font-weight: 700; color: #0b8a3e; min-width: 44px; text-align: right; }
+.val-pct { font-weight: 700; color: #0b8a3e; min-width: 48px; text-align: right; }
 .val-balance { font-weight: 700; color: #d96b00; }
 
 /* 6 Provincial Circular Donut Gauges */

@@ -1670,12 +1670,12 @@
     $('#tblMilestoneSummary').innerHTML = `
       <thead>
         <tr>
-          <th>PROGRAM</th>
+          <th class="col-center">PROGRAM</th>
           <th>MILESTONE</th>
-          <th class="num">NEP TARGET<br>${unitHdr}</th>
-          <th class="num">ACCOMPLISHMENT<br>${unitHdr}</th>
-          <th class="num">%<br>ACCOMPLISHMENT</th>
-          <th class="num">BALANCE<br>${unitHdr}</th>
+          <th class="num">NEP TARGET<br><span class="th-unit">${unitHdr}</span></th>
+          <th class="num">ACCOMPLISHMENT<br><span class="th-unit">${unitHdr}</span></th>
+          <th class="col-center">% ACCOMPLISHMENT</th>
+          <th class="num">BALANCE<br><span class="th-unit">${unitHdr}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -1693,7 +1693,7 @@
           const bal = Math.max(0, r.target - r.accomp);
           return `
             <tr class="clickable ${state.nepFilters.milestone === r.milestone ? 'row-selected' : ''}" data-mile="${esc(r.milestone)}">
-              <td>${progBadge}</td>
+              <td class="col-center">${progBadge}</td>
               <td>
                 <div class="mile-cell">
                   <span class="mile-icon-badge" style="background:${vis.color};">${vis.icon}</span>
@@ -1702,7 +1702,7 @@
               </td>
               <td class="num val-target">${fmtCell(r.target)}</td>
               <td class="num val-accomp">${fmtCell(r.accomp)}</td>
-              <td class="num">
+              <td class="col-center">
                 <div class="mile-pct-wrap">
                   <div class="mile-pct-track"><span class="mile-pct-fill" style="width:${Math.min(100, pct)}%;"></span></div>
                   <span class="val-pct">${pct.toFixed(2)}%</span>
@@ -1718,7 +1718,7 @@
           <td colspan="2">TOTAL (ALL MILESTONES)</td>
           <td class="num">${fmtCell(totTarget)}</td>
           <td class="num">${fmtCell(totAccomp)}</td>
-          <td class="num">${totPct.toFixed(2)}%</td>
+          <td class="col-center">${totPct.toFixed(2)}%</td>
           <td class="num">${fmtCell(totBal)}</td>
         </tr>
       </tfoot>
