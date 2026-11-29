@@ -74,6 +74,16 @@
       color: '#10b981',
       icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>'
     },
+    'DOCUMENTATION OF DNYD': {
+      label: 'Documentation of DNYD',
+      color: '#0f766e',
+      icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>'
+    },
+    'DOCUMENTATION OF DNYP': {
+      label: 'Documentation of DNYP',
+      color: '#d97706',
+      icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="14" x2="15" y2="14"/><line x1="9" y1="18" x2="13" y2="18"/></svg>'
+    },
     'ARB INSTALLATION': {
       label: 'ARB Installation',
       color: '#2563eb',
@@ -1233,23 +1243,35 @@
     renderProvincialDonuts(provPerf, metric);
 
     // Aggregate per Milestone (official order, scoped to selected Program: LAD vs Non-LAD)
-    const ALL_DISPLAY_MILESTONES = [
+    // In All Programs & NON-LAD views, display DNYD and DNYP as dedicated Non-LAD summary rows alongside Leasehold
+    const splitNonLadProgRows = (f.program === 'ALL' || f.program === 'NON-LAD') && f.milestone === 'ALL';
+    const LAD_CORE_MILESTONES = [
       'CF DOCUMENTATION',
       'LAND SURVEY',
       'LAND VALUATION',
       'EP/CLOA REGISTRATION',
-      'EP/CLOA DISTRIBUTED',
-      'LEASEHOLD'
+      'EP/CLOA DISTRIBUTED'
     ];
     const DISPLAY_MILESTONE_ORDER = f.program === 'ALL'
-      ? ALL_DISPLAY_MILESTONES
+      ? (splitNonLadProgRows
+          ? [...LAD_CORE_MILESTONES, 'LEASEHOLD', 'DOCUMENTATION OF DNYD', 'DOCUMENTATION OF DNYP']
+          : [...LAD_CORE_MILESTONES, 'LEASEHOLD'])
       : f.program === 'LEASEHOLD'
         ? ['LEASEHOLD']
         : (f.program === 'DOCUMENTATION OF DNYD' || f.program === 'DOCUMENTATION OF DNYP')
           ? ['CF DOCUMENTATION', 'LAND SURVEY']
           : f.program === 'NON-LAD'
-            ? ['CF DOCUMENTATION', 'LAND SURVEY', 'LEASEHOLD']
-            : ALL_DISPLAY_MILESTONES.filter(m => m !== 'LEASEHOLD');
+            ? (splitNonLadProgRows ? ['LEASEHOLD', 'DOCUMENTATION OF DNYD', 'DOCUMENTATION OF DNYP'] : ['CF DOCUMENTATION', 'LAND SURVEY', 'LEASEHOLD'])
+            : LAD_CORE_MILESTONES;
+
+    const resolveSummaryKey = (r) => {
+      if (splitNonLadProgRows) {
+        const p = normProgram(r.program);
+        if (p === 'DOCUMENTATION OF DNYD' || p === 'DOCUMENTATION OF DNYP') return p;
+      }
+      return r.milestone || '(UNSPECIFIED)';
+    };
+
     const mileMap = new Map();
     DISPLAY_MILESTONE_ORDER.forEach(m => mileMap.set(m, {
       milestone: m, target: 0, accomp: 0,
@@ -1257,7 +1279,7 @@
     }));
     if (isMarpoScoped) {
       for (const r of conso) {
-        const k = r.milestone || '(UNSPECIFIED)';
+        const k = resolveSummaryKey(r);
         if (!mileMap.has(k)) mileMap.set(k, { milestone: k, target: 0, accomp: 0, targetArea: 0, accompArea: 0, targetLHs: 0, accompLHs: 0, targetARBs: 0, accompARBs: 0 });
         const it = mileMap.get(k);
         it.target += getMetricValConso(r, metric);
@@ -1267,7 +1289,7 @@
       }
     } else {
       for (const r of nep) {
-        const k = r.milestone || '(UNSPECIFIED)';
+        const k = resolveSummaryKey(r);
         if (!mileMap.has(k)) mileMap.set(k, { milestone: k, target: 0, accomp: 0, targetArea: 0, accompArea: 0, targetLHs: 0, accompLHs: 0, targetARBs: 0, accompARBs: 0 });
         const it = mileMap.get(k);
         it.target += getMetricValNep(r, metric);
@@ -1277,7 +1299,7 @@
       }
     }
     for (const r of consoAccomp) {
-      const k = r.milestone || '(UNSPECIFIED)';
+      const k = resolveSummaryKey(r);
       if (!mileMap.has(k)) mileMap.set(k, { milestone: k, target: 0, accomp: 0, targetArea: 0, accompArea: 0, targetLHs: 0, accompLHs: 0, targetARBs: 0, accompARBs: 0 });
       const it = mileMap.get(k);
       it.accomp += getMetricValConso(r, metric);
@@ -1586,7 +1608,7 @@
     const topProv = provPerf.slice().sort((a, b) => b.target - a.target || b.accomp - a.accomp)[0];
     const trackedMiles = mileRows.filter(m => {
       const k = String(m.milestone || '').trim().toUpperCase();
-      return k && k !== '(UNSPECIFIED)' && !OFFICIAL_PROGRAMS.includes(k) && !EXCLUDED_MILESTONES.has(k);
+      return k && k !== '(UNSPECIFIED)' && k !== 'REGULAR LAD' && !EXCLUDED_PROGRAMS.has(k) && !EXCLUDED_MILESTONES.has(k);
     });
     const onTrackCount = trackedMiles.filter(m => m.target > 0 && (m.accomp / m.target) * 100 >= 70).length;
     const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -1713,10 +1735,12 @@
     const unitHdr = metric === 'area' ? '(Has)' : metric === 'lhs' ? '(LHs)' : '(ARBs)';
     const fmtCell = (v) => metric === 'area' ? fmtAreaShort(v) : fmtInt(v);
 
-    // Keep official LAD milestones cleanly visible; exclude Program names, removed milestones, and untagged rows
+    // Keep official LAD milestones + dedicated Non-LAD program rows (DNYD, DNYP, Leasehold); exclude REGULAR LAD & removed rows
     const visibleRows = rows.filter(r => {
       const k = String(r.milestone || '').trim().toUpperCase();
-      return k && k !== '(UNSPECIFIED)' && !OFFICIAL_PROGRAMS.includes(k) && !EXCLUDED_MILESTONES.has(k);
+      if (!k || k === '(UNSPECIFIED)' || EXCLUDED_MILESTONES.has(k) || EXCLUDED_PROGRAMS.has(k)) return false;
+      if (k === 'REGULAR LAD') return false;
+      return true;
     });
     state._lastMileRows = visibleRows;
 
@@ -1743,7 +1767,9 @@
             color: '#64748b',
             icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/></svg>'
           };
-          const isNonLad = String(r.milestone || '').trim().toUpperCase() === 'LEASEHOLD' || isNonLadProgram(state.nepFilters.program);
+          const mkUpper = String(r.milestone || '').trim().toUpperCase();
+          const isNonLadProgRow = mkUpper === 'DOCUMENTATION OF DNYD' || mkUpper === 'DOCUMENTATION OF DNYP';
+          const isNonLad = mkUpper === 'LEASEHOLD' || isNonLadProgRow || isNonLadProgram(state.nepFilters.program);
           const activeProg = state.nepFilters.program;
           const progBadge = activeProg === 'DOCUMENTATION OF DNYD'
             ? '<span class="badge-prog badge-nonlad">Non-LAD • DNYD</span>'
@@ -1754,8 +1780,9 @@
                 : '<span class="badge-prog badge-lad">LAD</span>';
           const pct = r.target > 0 ? (r.accomp / r.target) * 100 : 0;
           const bal = Math.max(0, r.target - r.accomp);
+          const isRowSel = isNonLadProgRow ? state.nepFilters.program === r.milestone : state.nepFilters.milestone === r.milestone;
           return `
-            <tr class="clickable ${state.nepFilters.milestone === r.milestone ? 'row-selected' : ''}" data-mile="${esc(r.milestone)}">
+            <tr class="clickable ${isRowSel ? 'row-selected' : ''}" data-mile="${esc(r.milestone)}">
               <td class="col-center">${progBadge}</td>
               <td>
                 <div class="mile-cell">
@@ -1791,8 +1818,15 @@
       tr.addEventListener('click', () => {
         const m = tr.dataset.mile;
         if (m === '(UNSPECIFIED)') return;
-        state.nepFilters.milestone = state.nepFilters.milestone === m ? 'ALL' : m;
-        $('#nepMileFilter').value = state.nepFilters.milestone;
+        if (m === 'DOCUMENTATION OF DNYD' || m === 'DOCUMENTATION OF DNYP') {
+          state.nepFilters.program = state.nepFilters.program === m ? 'ALL' : m;
+          state.nepFilters.milestone = 'ALL';
+          if ($('#nepProgFilter')) $('#nepProgFilter').value = state.nepFilters.program;
+          if ($('#nepMileFilter')) $('#nepMileFilter').value = 'ALL';
+        } else {
+          state.nepFilters.milestone = state.nepFilters.milestone === m ? 'ALL' : m;
+          $('#nepMileFilter').value = state.nepFilters.milestone;
+        }
         state.nepFilters.page = 1;
         renderNepTab();
       });
@@ -4507,7 +4541,11 @@
       const rows = state._lastMileRows || [];
       downloadCSV('DAR_R8_Milestone_Summary.csv',
         ['Program','Milestone','NEP Target Area','Accomp Area','NEP Target LHs','Accomp LHs','NEP Target ARBs','Accomp ARBs'],
-        rows.map(r => [String(r.milestone || '').trim().toUpperCase() === 'LEASEHOLD' ? 'Non-LAD' : 'LAD', r.milestone, r.targetArea, r.accompArea, r.targetLHs, r.accompLHs, r.targetARBs, r.accompARBs])
+        rows.map(r => {
+          const mk = String(r.milestone || '').trim().toUpperCase();
+          const progLbl = (mk === 'LEASEHOLD' || mk === 'DOCUMENTATION OF DNYD' || mk === 'DOCUMENTATION OF DNYP' || isNonLadProgram(state.nepFilters.program)) ? 'Non-LAD' : 'LAD';
+          return [progLbl, r.milestone, r.targetArea, r.accompArea, r.targetLHs, r.accompLHs, r.targetARBs, r.accompARBs];
+        })
       );
     });
     $('#btnExportMarpoCsv').addEventListener('click', () => {
