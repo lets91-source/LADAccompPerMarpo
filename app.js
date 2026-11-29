@@ -757,6 +757,27 @@
     else el.value = 'ALL';
   }
 
+  function isNonLadProgram(prog) {
+    const p = String(prog || '').trim().toUpperCase();
+    return p === 'NON-LAD' || p === 'LEASEHOLD';
+  }
+
+  function matchesProgramFilter(r, selectedProg, isNepRow) {
+    if (!selectedProg || selectedProg === 'ALL') return true;
+    const m = String(r.milestone || '').trim().toUpperCase();
+    if (isNonLadProgram(selectedProg)) {
+      if (isNepRow) return m === 'LEASEHOLD';
+      return m === 'LEASEHOLD' || r.program === selectedProg;
+    }
+    // Any LAD program (e.g. REGULAR LAD, EO 75, DNYD, DNYP/FSD) excludes Non-LAD (LEASEHOLD)
+    if (m === 'LEASEHOLD') return false;
+    if (isNepRow) {
+      if (r.program && r.program !== selectedProg) return false;
+      return true;
+    }
+    return (r.program || '(UNSPECIFIED)') === selectedProg;
+  }
+
   function syncNepCascadingFilters() {
     const f = state.nepFilters;
     const prov = f.province;
@@ -768,6 +789,9 @@
     if (prov === 'ALL') OFFICIAL_PROGRAMS.forEach(p => progSet.add(p));
     provConso.forEach(r => { if (r.program) progSet.add(r.program); });
     provNep.forEach(r => { if (r.program) progSet.add(r.program); });
+    if (provConso.some(r => r.milestone === 'LEASEHOLD') || provNep.some(r => r.milestone === 'LEASEHOLD')) {
+      progSet.add('NON-LAD');
+    }
     const progs = Array.from(progSet);
     if (f.program !== 'ALL' && !progs.includes(f.program)) f.program = 'ALL';
     fillSelect('#nepProgFilter', progs, progs.length ? 'All Programs' : 'No Programs', f.program);
@@ -777,8 +801,8 @@
       const v = String(m || '').trim().toUpperCase();
       return Boolean(v) && !OFFICIAL_PROGRAMS.includes(v) && !EXCLUDED_MILESTONES.has(v);
     };
-    const progConso = f.program === 'ALL' ? provConso : provConso.filter(r => r.program === f.program);
-    const progNep = f.program === 'ALL' ? provNep : provNep.filter(r => r.program === f.program);
+    const progConso = provConso.filter(r => matchesProgramFilter(r, f.program, false));
+    const progNep = provNep.filter(r => matchesProgramFilter(r, f.program, true));
     const mileSet = new Set();
     if (prov === 'ALL' && f.program === 'ALL') OFFICIAL_MILESTONES.forEach(m => mileSet.add(m));
     progConso.forEach(r => { if (isValidMilestone(r.milestone)) mileSet.add(r.milestone); });
@@ -944,7 +968,7 @@
     const f = state.nepFilters;
     return state.conso.filter(r => {
       if (f.province !== 'ALL' && r.province !== f.province) return false;
-      if (f.program !== 'ALL' && (r.program || '(UNSPECIFIED)') !== f.program) return false;
+      if (!matchesProgramFilter(r, f.program, false)) return false;
       if (f.milestone !== 'ALL' && (r.milestone || '(UNSPECIFIED)') !== f.milestone) return false;
       if (f.marpo !== 'ALL') {
         if (f.marpo === '(UNASSIGNED / BLANK)') { if (r.marpo) return false; }
@@ -959,7 +983,7 @@
     const f = state.nepFilters;
     return state.nep.filter(r => {
       if (f.province !== 'ALL' && r.province !== f.province) return false;
-      if (f.program !== 'ALL' && r.program && r.program !== f.program) return false;
+      if (!matchesProgramFilter(r, f.program, true)) return false;
       if (f.milestone !== 'ALL' && r.milestone !== f.milestone) return false;
       if (f.marpo !== 'ALL') {
         if (f.marpo === '(UNASSIGNED / BLANK)') { if (r.marpo) return false; }
@@ -1033,9 +1057,12 @@
 
     const untaggedMarpoRows = consoAccomp.filter(r => !r.marpo).length;
     const untaggedMilestoneRows = conso.filter(r => !r.milestone).length;
-    const scopeLabel = isMarpoScoped
-      ? `(${f.marpo})`
-      : (f.milestone === 'ALL' ? '(All Milestones)' : `(${(MILESTONE_VISUALS[f.milestone] && MILESTONE_VISUALS[f.milestone].label) || f.milestone})`);
+    const mileScopeLabel = f.milestone === 'ALL' ? 'All Milestones' : ((MILESTONE_VISUALS[f.milestone] && MILESTONE_VISUALS[f.milestone].label) || f.milestone);
+    const scopeParts = [];
+    if (f.program !== 'ALL') scopeParts.push(f.program);
+    if (isMarpoScoped) scopeParts.push(f.marpo);
+    else scopeParts.push(mileScopeLabel);
+    const scopeLabel = `(${scopeParts.join(' • ')})`;
 
     // 4 Vibrant Gradient KPI Cards matching reference design
     const ringR = 20;
@@ -1105,7 +1132,7 @@
     const provPerf = OFFICIAL_PROVINCES.map(p => {
       const pConso = state.conso.filter(r => {
         if (r.province !== p) return false;
-        if (f.program !== 'ALL' && (r.program || '(UNSPECIFIED)') !== f.program) return false;
+        if (!matchesProgramFilter(r, f.program, false)) return false;
         if (f.milestone !== 'ALL' && (r.milestone || '(UNSPECIFIED)') !== f.milestone) return false;
         if (f.marpo !== 'ALL') {
           if (f.marpo === '(UNASSIGNED / BLANK)') { if (r.marpo) return false; }
@@ -1117,7 +1144,7 @@
       const pConsoAccomp = pConso.filter(isAccomplished);
       const pNep = state.nep.filter(r => {
         if (r.province !== p) return false;
-        if (f.program !== 'ALL' && r.program && r.program !== f.program) return false;
+        if (!matchesProgramFilter(r, f.program, true)) return false;
         if (f.milestone !== 'ALL' && r.milestone !== f.milestone) return false;
         return true;
       });
@@ -1138,8 +1165,8 @@
     renderProvincialColumnChart(provPerf, metric);
     renderProvincialDonuts(provPerf, metric);
 
-    // Aggregate per Milestone (official order matching screenshot)
-    const DISPLAY_MILESTONE_ORDER = [
+    // Aggregate per Milestone (official order, scoped to selected Program: LAD vs Non-LAD)
+    const ALL_DISPLAY_MILESTONES = [
       'CF DOCUMENTATION',
       'LAND SURVEY',
       'LAND VALUATION',
@@ -1147,6 +1174,11 @@
       'EP/CLOA DISTRIBUTED',
       'LEASEHOLD'
     ];
+    const DISPLAY_MILESTONE_ORDER = f.program === 'ALL'
+      ? ALL_DISPLAY_MILESTONES
+      : isNonLadProgram(f.program)
+        ? ['LEASEHOLD']
+        : ALL_DISPLAY_MILESTONES.filter(m => m !== 'LEASEHOLD');
     const mileMap = new Map();
     DISPLAY_MILESTONE_ORDER.forEach(m => mileMap.set(m, {
       milestone: m, target: 0, accomp: 0,
