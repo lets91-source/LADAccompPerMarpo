@@ -114,8 +114,8 @@
   function normProgram(p) {
     const s = String(p || '').trim().toUpperCase();
     if (!s) return '';
-    if (s.includes('DNYP') || s.startsWith('REDOCUMENTATION')) return 'DOCUMENTATION OF DNYP';
-    if (s.includes('DNYD')) return 'DOCUMENTATION OF DNYD';
+    if (s.includes('DNYP') || s.includes('DBYP') || s.includes('DBYD') || s.startsWith('REDOCUMENTATION')) return 'DOCUMENTATION OF DNYP';
+    if (s.includes('DNYD') || s.includes('DYND')) return 'DOCUMENTATION OF DNYD';
     return s;
   }
 
@@ -1057,7 +1057,10 @@
   }
 
   function isAccomplished(r) {
-    return Boolean(r && r.date && String(r.date).trim());
+    const d = String((r && r.date) || '').trim();
+    if (!d) return false;
+    // Any real entry in Column S (date, month name e.g. "MARCH", etc.) counts as accomplished
+    return !/^(-|—|n\/?a|none)$/i.test(d);
   }
 
   function renderNepTab() {
@@ -1115,7 +1118,7 @@
         </div>
         <div class="kpi-hero-meta">
           <div class="kpi-hero-label">${isMarpoScoped ? 'MARPO Accomplishment' : 'Regional Accomplishment'}</div>
-          <div class="kpi-hero-sub">${esc(scopeLabel)} • Dated in Col S</div>
+          <div class="kpi-hero-sub">${esc(scopeLabel)} • Entry in Col S</div>
           <div class="kpi-hero-val">${fmtUnitVal(accompVal, metric)}</div>
         </div>
       </div>
@@ -1706,9 +1709,14 @@
             icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/></svg>'
           };
           const isNonLad = String(r.milestone || '').trim().toUpperCase() === 'LEASEHOLD';
+          const activeProg = state.nepFilters.program;
           const progBadge = isNonLad
             ? '<span class="badge-prog badge-nonlad">Non-LAD</span>'
-            : '<span class="badge-prog badge-lad">LAD</span>';
+            : activeProg === 'DOCUMENTATION OF DNYD'
+              ? '<span class="badge-prog badge-lad">DNYD</span>'
+              : activeProg === 'DOCUMENTATION OF DNYP'
+                ? '<span class="badge-prog badge-lad">DNYP</span>'
+                : '<span class="badge-prog badge-lad">LAD</span>';
           const pct = r.target > 0 ? (r.accomp / r.target) * 100 : 0;
           const bal = Math.max(0, r.target - r.accomp);
           return `
