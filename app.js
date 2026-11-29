@@ -776,21 +776,40 @@
     else el.value = 'ALL';
   }
 
+  const NON_LAD_SUBPROGRAMS = [
+    'DOCUMENTATION OF DNYD',
+    'DOCUMENTATION OF DNYP',
+    'LEASEHOLD'
+  ];
+
   function isNonLadProgram(prog) {
     const p = String(prog || '').trim().toUpperCase();
-    return p === 'NON-LAD' || p === 'LEASEHOLD';
+    return p === 'NON-LAD' || NON_LAD_SUBPROGRAMS.includes(p);
+  }
+
+  function isRowNonLad(r) {
+    const m = String(r.milestone || '').trim().toUpperCase();
+    const p = normProgram(r.program);
+    return m === 'LEASEHOLD' || p === 'NON-LAD' || p === 'DOCUMENTATION OF DNYD' || p === 'DOCUMENTATION OF DNYP';
   }
 
   function matchesProgramFilter(r, selectedProg, isNepRow) {
     if (!selectedProg || selectedProg === 'ALL') return true;
     const m = String(r.milestone || '').trim().toUpperCase();
     const p = normProgram(r.program);
-    if (isNonLadProgram(selectedProg)) {
-      if (isNepRow) return m === 'LEASEHOLD' || p === 'NON-LAD';
-      return m === 'LEASEHOLD' || p === selectedProg;
+    if (selectedProg === 'NON-LAD') {
+      // NON-LAD combines DNYD, DNYP, and Leasehold
+      return isRowNonLad(r);
     }
-    // Any LAD program (REGULAR LAD, DOCUMENTATION OF DNYD, DOCUMENTATION OF DNYP) excludes Non-LAD (LEASEHOLD)
-    if (m === 'LEASEHOLD') return false;
+    if (selectedProg === 'LEASEHOLD') {
+      return m === 'LEASEHOLD';
+    }
+    if (selectedProg === 'DOCUMENTATION OF DNYD' || selectedProg === 'DOCUMENTATION OF DNYP') {
+      if (m === 'LEASEHOLD') return false;
+      return p === selectedProg;
+    }
+    // REGULAR LAD (and any other LAD program) excludes all Non-LAD rows (Leasehold, DNYD, DNYP)
+    if (isRowNonLad(r)) return false;
     if (isNepRow) {
       const nepHasPrograms = state.nep.some(x => Boolean(normProgram(x.program)));
       if (nepHasPrograms) return p === selectedProg;
@@ -806,23 +825,35 @@
     const provConso = prov === 'ALL' ? state.conso : state.conso.filter(r => r.province === prov);
     const provNep = prov === 'ALL' ? state.nep : state.nep.filter(r => r.province === prov);
 
-    // 1. Programs owned by selected Province
-    const progSet = new Set();
-    if (prov === 'ALL') OFFICIAL_PROGRAMS.forEach(p => progSet.add(p));
-    provConso.forEach(r => {
-      const p = normProgram(r.program);
-      if (p && !EXCLUDED_PROGRAMS.has(p)) progSet.add(p);
-    });
-    provNep.forEach(r => {
-      const p = normProgram(r.program);
-      if (p && !EXCLUDED_PROGRAMS.has(p)) progSet.add(p);
-    });
-    if (provConso.some(r => r.milestone === 'LEASEHOLD') || provNep.some(r => r.milestone === 'LEASEHOLD')) {
-      progSet.add('NON-LAD');
+    // 1. Programs owned by selected Province — grouped cleanly: REGULAR LAD + NON-LAD (DNYD, DNYP, Leasehold)
+    const progEl = $('#nepProgFilter');
+    const availableProgs = new Set(['REGULAR LAD', 'NON-LAD', ...NON_LAD_SUBPROGRAMS]);
+    const extraProgs = [];
+    const checkExtra = (p) => {
+      if (p && !EXCLUDED_PROGRAMS.has(p) && !availableProgs.has(p) && !extraProgs.includes(p)) {
+        extraProgs.push(p);
+      }
+    };
+    provConso.forEach(r => checkExtra(normProgram(r.program)));
+    provNep.forEach(r => checkExtra(normProgram(r.program)));
+
+    const validValues = new Set(['ALL', ...availableProgs, ...extraProgs]);
+    if (!validValues.has(f.program)) f.program = 'ALL';
+
+    if (progEl) {
+      progEl.innerHTML = `
+        <option value="ALL">All Programs</option>
+        <option value="REGULAR LAD">REGULAR LAD</option>
+        <option value="NON-LAD">NON-LAD (All: DNYD, DNYP &amp; Leasehold)</option>
+        <optgroup label="── Under NON-LAD ──">
+          <option value="DOCUMENTATION OF DNYD">DNYD (Documentation of DNYD)</option>
+          <option value="DOCUMENTATION OF DNYP">DNYP (Documentation of DNYP)</option>
+          <option value="LEASEHOLD">Leasehold</option>
+        </optgroup>
+        ${extraProgs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}
+      `;
+      progEl.value = f.program;
     }
-    const progs = Array.from(progSet);
-    if (f.program !== 'ALL' && !progs.includes(f.program)) f.program = 'ALL';
-    fillSelect('#nepProgFilter', progs, progs.length ? 'All Programs' : 'No Programs', f.program);
 
     // 2. Milestones owned by selected Province (+ Program) — exclude Program names and removed milestones
     const isValidMilestone = (m) => {
@@ -1212,9 +1243,13 @@
     ];
     const DISPLAY_MILESTONE_ORDER = f.program === 'ALL'
       ? ALL_DISPLAY_MILESTONES
-      : isNonLadProgram(f.program)
+      : f.program === 'LEASEHOLD'
         ? ['LEASEHOLD']
-        : ALL_DISPLAY_MILESTONES.filter(m => m !== 'LEASEHOLD');
+        : (f.program === 'DOCUMENTATION OF DNYD' || f.program === 'DOCUMENTATION OF DNYP')
+          ? ['CF DOCUMENTATION', 'LAND SURVEY']
+          : f.program === 'NON-LAD'
+            ? ['CF DOCUMENTATION', 'LAND SURVEY', 'LEASEHOLD']
+            : ALL_DISPLAY_MILESTONES.filter(m => m !== 'LEASEHOLD');
     const mileMap = new Map();
     DISPLAY_MILESTONE_ORDER.forEach(m => mileMap.set(m, {
       milestone: m, target: 0, accomp: 0,
@@ -1708,14 +1743,14 @@
             color: '#64748b',
             icon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/></svg>'
           };
-          const isNonLad = String(r.milestone || '').trim().toUpperCase() === 'LEASEHOLD';
+          const isNonLad = String(r.milestone || '').trim().toUpperCase() === 'LEASEHOLD' || isNonLadProgram(state.nepFilters.program);
           const activeProg = state.nepFilters.program;
-          const progBadge = isNonLad
-            ? '<span class="badge-prog badge-nonlad">Non-LAD</span>'
-            : activeProg === 'DOCUMENTATION OF DNYD'
-              ? '<span class="badge-prog badge-lad">DNYD</span>'
-              : activeProg === 'DOCUMENTATION OF DNYP'
-                ? '<span class="badge-prog badge-lad">DNYP</span>'
+          const progBadge = activeProg === 'DOCUMENTATION OF DNYD'
+            ? '<span class="badge-prog badge-nonlad">Non-LAD • DNYD</span>'
+            : activeProg === 'DOCUMENTATION OF DNYP'
+              ? '<span class="badge-prog badge-nonlad">Non-LAD • DNYP</span>'
+              : isNonLad
+                ? '<span class="badge-prog badge-nonlad">Non-LAD</span>'
                 : '<span class="badge-prog badge-lad">LAD</span>';
           const pct = r.target > 0 ? (r.accomp / r.target) * 100 : 0;
           const bal = Math.max(0, r.target - r.accomp);
