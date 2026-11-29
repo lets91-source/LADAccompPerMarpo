@@ -1177,6 +1177,11 @@
         lhs: pConsoAccomp.length,
         pct: t > 0 ? (a / t) * 100 : 0
       };
+    }).sort((a, b) => {
+      if (Math.abs(b.pct - a.pct) > 1e-9) return b.pct - a.pct;
+      if (Math.abs(b.accomp - a.accomp) > 1e-9) return b.accomp - a.accomp;
+      if (Math.abs(b.target - a.target) > 1e-9) return b.target - a.target;
+      return a.label.localeCompare(b.label);
     });
 
     renderProvincialColumnChart(provPerf, metric);
@@ -1472,7 +1477,7 @@
 
     $$('#chartProvincialPerf .vbar-group').forEach((g, idx) => {
       const p = provPerf[idx];
-      bindTooltip(g, `<strong>${esc(p.label)}</strong><br>Target: ${fmtUnitVal(p.target, metric)}<br>Accomplishment: ${fmtUnitVal(p.accomp, metric)} (${fmtInt(p.lhs)} LHs)<br>Rate: ${p.pct.toFixed(2)}%`);
+      bindTooltip(g, `<strong>#${idx + 1} ${esc(p.label)}</strong><br>Target: ${fmtUnitVal(p.target, metric)}<br>Accomplishment: ${fmtUnitVal(p.accomp, metric)} (${fmtInt(p.lhs)} LHs)<br>Rate: <strong>${p.pct.toFixed(2)}%</strong>`);
       g.addEventListener('click', () => {
         state.nepFilters.province = state.nepFilters.province === p.province ? 'ALL' : p.province;
         $('#nepProvFilter').value = state.nepFilters.province;
