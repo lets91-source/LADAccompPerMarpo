@@ -1672,10 +1672,10 @@
         <tr>
           <th>PROGRAM</th>
           <th>MILESTONE</th>
-          <th class="num">NEP TARGET ${unitHdr}</th>
-          <th class="num">ACCOMPLISHMENT ${unitHdr}</th>
-          <th class="num">% ACCOMPLISHMENT</th>
-          <th class="num">BALANCE ${unitHdr}</th>
+          <th class="num">NEP TARGET<br>${unitHdr}</th>
+          <th class="num">ACCOMPLISHMENT<br>${unitHdr}</th>
+          <th class="num">%<br>ACCOMPLISHMENT</th>
+          <th class="num">BALANCE<br>${unitHdr}</th>
         </tr>
       </thead>
       <tbody>
