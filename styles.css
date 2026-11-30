@@ -2160,6 +2160,45 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
 }
 .th-filter-clear:hover { background: #fee2e2; border-color: #f87171; color: #991b1b; }
 
+/* Optool Municipality Status & Target Year Badges */
+.opt-mini-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 280px;
+}
+.opt-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  white-space: nowrap;
+}
+.opt-ty-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+  white-space: nowrap;
+}
+.opt-ty-pill.is-blank {
+  background: #f8fafc;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
 /* ================= EXCEL-STYLE COLUMN HEADER FILTERS ================= */
 .data-table.excel-filter-table thead th {
   background: linear-gradient(180deg, #165b33 0%, #114727 100%) !important;

@@ -181,6 +181,7 @@
           </button>
           <div class="side-sublinks" data-parent-tab="optool">
             <button class="side-sublink" data-tab="optool" data-jump="#secOptProvince">Summary per Province</button>
+            <button class="side-sublink" data-tab="optool" data-jump="#secOptMcd">Municipality &amp; Target Year</button>
             <button class="side-sublink" data-tab="optool" data-jump="#secOptStatus">Highest Code &amp; Date</button>
             <button class="side-sublink" data-tab="optool" data-jump="#secOptLedger">Optool Ledger</button>
           </div>
@@ -303,13 +304,55 @@
             <label for="nepProvFilter">Province</label>
             <select id="nepProvFilter"><option value="ALL">All Provinces</option></select>
           </div>
-          <div class="filter-group">
-            <label for="nepProgFilter">Program</label>
-            <select id="nepProgFilter"><option value="ALL">All Programs</option></select>
+          <div class="filter-group filter-group-multi">
+            <label>Program (Multi-Select)</label>
+            <div class="multiselect" id="nepProgMulti">
+              <button type="button" class="multiselect-trigger" id="nepProgTrigger" aria-expanded="false">
+                <span id="nepProgTriggerText">All Programs</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="multiselect-menu" id="nepProgMenu">
+                <div class="multiselect-head">
+                  <input type="search" id="nepProgSearch" class="multiselect-search" placeholder="Search program..." />
+                  <div class="multiselect-presets">
+                    <button type="button" class="ms-chip" data-ppreset="clear">All / Clear</button>
+                    <button type="button" class="ms-chip" data-ppreset="lad">LAD Only</button>
+                    <button type="button" class="ms-chip" data-ppreset="nonlad">All Non-LAD</button>
+                    <button type="button" class="ms-chip" data-ppreset="dny">DNYD + DNYP</button>
+                  </div>
+                </div>
+                <div class="multiselect-list" id="nepProgList"></div>
+                <div class="multiselect-foot">
+                  <span id="nepProgCountInfo">All programs shown</span>
+                  <button type="button" class="btn btn-sm btn-primary" id="nepProgDone">Done</button>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="filter-group">
-            <label for="nepMileFilter">Milestone</label>
-            <select id="nepMileFilter"><option value="ALL">All Milestones</option></select>
+          <div class="filter-group filter-group-multi">
+            <label>Milestone (Multi-Select)</label>
+            <div class="multiselect" id="nepMileMulti">
+              <button type="button" class="multiselect-trigger" id="nepMileTrigger" aria-expanded="false">
+                <span id="nepMileTriggerText">All Milestones</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="multiselect-menu" id="nepMileMenu">
+                <div class="multiselect-head">
+                  <input type="search" id="nepMileSearch" class="multiselect-search" placeholder="Search milestone..." />
+                  <div class="multiselect-presets">
+                    <button type="button" class="ms-chip" data-mpreset="clear">All / Clear</button>
+                    <button type="button" class="ms-chip" data-mpreset="ladcore">LAD Core (5)</button>
+                    <button type="button" class="ms-chip" data-mpreset="cf_survey">CF + Survey</button>
+                    <button type="button" class="ms-chip" data-mpreset="epcloa">EP/CLOA (2)</button>
+                  </div>
+                </div>
+                <div class="multiselect-list" id="nepMileList"></div>
+                <div class="multiselect-foot">
+                  <span id="nepMileCountInfo">All milestones shown</span>
+                  <button type="button" class="btn btn-sm btn-primary" id="nepMileDone">Done</button>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="filter-group">
             <label for="nepMarpoFilter">MARPO</label>
@@ -606,6 +649,10 @@
             <label for="optYearFilter">Highest Code Year</label>
             <select id="optYearFilter"><option value="ALL">All Years</option></select>
           </div>
+          <div class="filter-group">
+            <label for="optTargetYearFilter">Target Year</label>
+            <select id="optTargetYearFilter"><option value="ALL">All Target Years</option></select>
+          </div>
           <div class="filter-group filter-group-metric">
             <label>Chart Metric</label>
             <div class="segmented" id="optMetricToggle">
@@ -650,6 +697,30 @@
           <div class="table-wrap">
             <table class="data-table" id="tblOptProvince"></table>
           </div>
+        </div>
+      </div>
+
+      <!-- Summary per Municipality — Status & Target Year -->
+      <div class="card section-card" id="secOptMcd">
+        <div class="card-header">
+          <div>
+            <h2>Optool Balance by Municipality — Status &amp; Target Year</h2>
+            <p class="card-desc">Workable vs. Problematic split, Current Status (LAD Stage &amp; Top Highest Codes), and Target Year breakdown per Municipality. Click any row or bar to filter.</p>
+          </div>
+          <div class="header-controls no-print">
+            <input type="search" id="optMcdSearch" class="search-input" style="min-width:190px;" placeholder="Search municipality, province..." />
+            <div class="segmented" id="optMcdViewToggle">
+              <button class="seg-btn active" data-view="status">Municipality + Status</button>
+              <button class="seg-btn" data-view="stageMatrix">Mcd &times; Stage</button>
+              <button class="seg-btn" data-view="targetYear">By Target Year</button>
+              <button class="seg-btn" data-view="mcdTargetYear">Mcd &times; Target Year</button>
+            </div>
+            <button class="btn btn-sm btn-outline" id="btnExportOptMcdCsv">Export CSV</button>
+          </div>
+        </div>
+        <div id="chartOptMcd" class="chart-box" style="margin-bottom: 16px;"></div>
+        <div class="table-wrap">
+          <table class="data-table compact" id="tblOptMcd"></table>
         </div>
       </div>
 

@@ -185,8 +185,8 @@
     activeTab: 'nep',
     nepFilters: {
       province: 'ALL',
-      program: 'ALL',
-      milestone: 'ALL',
+      programs: [],
+      milestones: [],
       marpo: 'ALL',
       remarks: [],
       metric: 'area',
@@ -214,7 +214,10 @@
       codes: [],
       prob: 'ALL',
       year: 'ALL',
+      targetYear: 'ALL',
       metric: 'lhs',
+      mcdView: 'status',
+      mcdSearch: '',
       statusView: 'summary',
       search: '',
       page: 1,
@@ -230,7 +233,8 @@
     colFilters: {
       mcd: {},
       conso: {},
-      opt: {}
+      opt: {},
+      optMcd: {}
     },
     tablePages: {}
   };
@@ -792,7 +796,17 @@
     'LEASEHOLD'
   ];
 
+  const PROGRAM_DISPLAY = {
+    'REGULAR LAD': 'REGULAR LAD',
+    'DOCUMENTATION OF DNYD': 'DNYD (Non-LAD)',
+    'DOCUMENTATION OF DNYP': 'DNYP (Non-LAD)',
+    'LEASEHOLD': 'Leasehold (Non-LAD)'
+  };
+
   function isNonLadProgram(prog) {
+    if (Array.isArray(prog)) {
+      return prog.length > 0 && prog.every(p => isNonLadProgram(p));
+    }
     const p = String(prog || '').trim().toUpperCase();
     return p === 'NON-LAD' || NON_LAD_SUBPROGRAMS.includes(p);
   }
@@ -803,17 +817,12 @@
     return m === 'LEASEHOLD' || p === 'NON-LAD' || p === 'DOCUMENTATION OF DNYD' || p === 'DOCUMENTATION OF DNYP';
   }
 
-  function matchesProgramFilter(r, selectedProg, isNepRow) {
+  function matchesSingleProgram(r, selectedProg, isNepRow) {
     if (!selectedProg || selectedProg === 'ALL') return true;
     const m = String(r.milestone || '').trim().toUpperCase();
     const p = normProgram(r.program);
-    if (selectedProg === 'NON-LAD') {
-      // NON-LAD combines DNYD, DNYP, and Leasehold
-      return isRowNonLad(r);
-    }
-    if (selectedProg === 'LEASEHOLD') {
-      return m === 'LEASEHOLD';
-    }
+    if (selectedProg === 'NON-LAD') return isRowNonLad(r);
+    if (selectedProg === 'LEASEHOLD') return m === 'LEASEHOLD';
     if (selectedProg === 'DOCUMENTATION OF DNYD' || selectedProg === 'DOCUMENTATION OF DNYP') {
       if (m === 'LEASEHOLD') return false;
       return p === selectedProg;
@@ -829,53 +838,78 @@
     return (p || '(UNSPECIFIED)') === selectedProg;
   }
 
+  function matchesProgramFilter(r, selectedPrograms, isNepRow) {
+    if (typeof selectedPrograms === 'string') return matchesSingleProgram(r, selectedPrograms, isNepRow);
+    if (!Array.isArray(selectedPrograms) || selectedPrograms.length === 0) return true;
+    return selectedPrograms.some(sp => matchesSingleProgram(r, sp, isNepRow));
+  }
+
+  function matchesMilestonesFilter(milestoneVal, selectedMilestones) {
+    if (!Array.isArray(selectedMilestones) || selectedMilestones.length === 0) return true;
+    const m = String(milestoneVal || '').trim().toUpperCase() || '(UNSPECIFIED)';
+    return selectedMilestones.includes(m);
+  }
+
+  function formatProgramScope(programs) {
+    if (!programs || !programs.length) return '';
+    if (programs.length === 1) return PROGRAM_DISPLAY[programs[0]] || programs[0];
+    if (programs.length === 3 && NON_LAD_SUBPROGRAMS.every(x => programs.includes(x))) return 'All Non-LAD';
+    return programs.map(p => p === 'DOCUMENTATION OF DNYD' ? 'DNYD' : p === 'DOCUMENTATION OF DNYP' ? 'DNYP' : p).join(' + ');
+  }
+
   function syncNepCascadingFilters() {
     const f = state.nepFilters;
     const prov = f.province;
     const provConso = prov === 'ALL' ? state.conso : state.conso.filter(r => r.province === prov);
     const provNep = prov === 'ALL' ? state.nep : state.nep.filter(r => r.province === prov);
 
-    // 1. Programs owned by selected Province — grouped cleanly: REGULAR LAD + NON-LAD (DNYD, DNYP, Leasehold)
-    const progEl = $('#nepProgFilter');
-    const availableProgs = new Set(['REGULAR LAD', 'NON-LAD', ...NON_LAD_SUBPROGRAMS]);
-    const extraProgs = [];
-    const checkExtra = (p) => {
-      if (p && !EXCLUDED_PROGRAMS.has(p) && !availableProgs.has(p) && !extraProgs.includes(p)) {
-        extraProgs.push(p);
+    // 1. Multi-Select Programs owned by selected Province
+    const progList = ['REGULAR LAD', ...NON_LAD_SUBPROGRAMS];
+    const progCounts = {};
+    progList.forEach(p => { progCounts[p] = 0; });
+    const extraSet = new Set();
+    for (const r of provConso) {
+      const p = normProgram(r.program);
+      if (p && !EXCLUDED_PROGRAMS.has(p) && p !== 'NON-LAD' && !progList.includes(p)) {
+        extraSet.add(p);
       }
-    };
-    provConso.forEach(r => checkExtra(normProgram(r.program)));
-    provNep.forEach(r => checkExtra(normProgram(r.program)));
-
-    const validValues = new Set(['ALL', ...availableProgs, ...extraProgs]);
-    if (!validValues.has(f.program)) f.program = 'ALL';
-
-    if (progEl) {
-      progEl.innerHTML = `
-        <option value="ALL">All Programs</option>
-        <option value="REGULAR LAD">REGULAR LAD</option>
-        <option value="NON-LAD">NON-LAD (All: DNYD, DNYP &amp; Leasehold)</option>
-        <optgroup label="── Under NON-LAD ──">
-          <option value="DOCUMENTATION OF DNYD">DNYD (Documentation of DNYD)</option>
-          <option value="DOCUMENTATION OF DNYP">DNYP (Documentation of DNYP)</option>
-          <option value="LEASEHOLD">Leasehold</option>
-        </optgroup>
-        ${extraProgs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}
-      `;
-      progEl.value = f.program;
+      for (const opt of [...progList, ...extraSet]) {
+        if (matchesSingleProgram(r, opt, false)) progCounts[opt] = (progCounts[opt] || 0) + 1;
+      }
     }
+    for (const r of provNep) {
+      const p = normProgram(r.program);
+      if (p && !EXCLUDED_PROGRAMS.has(p) && p !== 'NON-LAD' && !progList.includes(p)) {
+        extraSet.add(p);
+      }
+    }
+    const allProgOpts = [...progList, ...Array.from(extraSet).sort()];
+    state._scopedPrograms = allProgOpts;
+    state._scopedProgramCounts = progCounts;
+    f.programs = f.programs.filter(p => allProgOpts.includes(p));
+    renderNepProgMultiList();
 
-    // 2. Milestones owned by selected Province (+ Program) — exclude Program names and removed milestones
+    // 2. Multi-Select Milestones owned by selected Province (+ Selected Programs)
     const isValidMilestone = (m) => {
       const v = String(m || '').trim().toUpperCase();
       return Boolean(v) && !OFFICIAL_PROGRAMS.includes(v) && !EXCLUDED_PROGRAMS.has(v) && !EXCLUDED_MILESTONES.has(v);
     };
-    const progConso = provConso.filter(r => matchesProgramFilter(r, f.program, false));
-    const progNep = provNep.filter(r => matchesProgramFilter(r, f.program, true));
+    const progConso = provConso.filter(r => matchesProgramFilter(r, f.programs, false));
+    const progNep = provNep.filter(r => matchesProgramFilter(r, f.programs, true));
     const mileSet = new Set();
-    if (prov === 'ALL' && f.program === 'ALL') OFFICIAL_MILESTONES.forEach(m => mileSet.add(m));
-    progConso.forEach(r => { if (isValidMilestone(r.milestone)) mileSet.add(r.milestone); });
-    progNep.forEach(r => { if (isValidMilestone(r.milestone)) mileSet.add(r.milestone); });
+    if (prov === 'ALL' && f.programs.length === 0) OFFICIAL_MILESTONES.forEach(m => mileSet.add(m));
+    const mileCounts = {};
+    progConso.forEach(r => {
+      if (isValidMilestone(r.milestone)) {
+        mileSet.add(r.milestone);
+        mileCounts[r.milestone] = (mileCounts[r.milestone] || 0) + 1;
+      }
+    });
+    progNep.forEach(r => {
+      if (isValidMilestone(r.milestone) && (r.targetArea > 0 || r.targetLHs > 0 || r.targetARBs > 0 || prov === 'ALL')) {
+        mileSet.add(r.milestone);
+      }
+    });
     const miles = Array.from(mileSet).sort((a, b) => {
       const ia = OFFICIAL_MILESTONES.indexOf(a);
       const ib = OFFICIAL_MILESTONES.indexOf(b);
@@ -884,12 +918,14 @@
       if (ib >= 0) return 1;
       return a.localeCompare(b);
     });
-    if (f.milestone !== 'ALL' && !miles.includes(f.milestone)) f.milestone = 'ALL';
-    fillSelect('#nepMileFilter', miles, miles.length ? 'All Milestones' : 'No Milestones', f.milestone);
+    state._scopedMilestones = miles;
+    state._scopedMilestoneCounts = mileCounts;
+    f.milestones = f.milestones.filter(m => miles.includes(m));
+    renderNepMileMultiList();
 
-    // 3. MARPOs owned by selected Province (+ Program + Milestone)
-    const mileConso = f.milestone === 'ALL' ? progConso : progConso.filter(r => r.milestone === f.milestone);
-    const mileNep = f.milestone === 'ALL' ? progNep : progNep.filter(r => r.milestone === f.milestone);
+    // 3. MARPOs owned by selected Province (+ Programs + Milestones)
+    const mileConso = progConso.filter(r => matchesMilestonesFilter(r.milestone, f.milestones));
+    const mileNep = progNep.filter(r => matchesMilestonesFilter(r.milestone, f.milestones));
     const namedMarpos = Array.from(new Set([
       ...mileConso.map(r => r.marpo),
       ...mileNep.map(r => r.marpo)
@@ -917,6 +953,124 @@
     state._scopedRemarkCounts = remCounts;
     f.remarks = f.remarks.filter(x => remOpts.includes(x));
     renderNepRemarksMultiList();
+  }
+
+  function toggleNepProgSelection(prog) {
+    const idx = state.nepFilters.programs.indexOf(prog);
+    if (idx >= 0) state.nepFilters.programs.splice(idx, 1);
+    else state.nepFilters.programs.push(prog);
+    state.nepFilters.page = 1;
+    renderNepTab();
+  }
+
+  function renderNepProgMultiList() {
+    const listEl = $('#nepProgList');
+    const trigEl = $('#nepProgTrigger');
+    const trigText = $('#nepProgTriggerText');
+    const infoEl = $('#nepProgCountInfo');
+    if (!listEl) return;
+
+    const selected = state.nepFilters.programs;
+    if (selected.length === 0) {
+      trigText.textContent = 'All Programs';
+      trigEl.classList.remove('has-selection');
+      trigEl.title = 'All Programs';
+      infoEl.textContent = 'All programs shown';
+    } else if (selected.length === 1) {
+      const lbl = PROGRAM_DISPLAY[selected[0]] || selected[0];
+      trigText.textContent = lbl;
+      trigEl.classList.add('has-selection');
+      trigEl.title = 'Selected: ' + lbl;
+      infoEl.textContent = '1 program selected';
+    } else {
+      trigText.textContent = formatProgramScope(selected);
+      trigEl.classList.add('has-selection');
+      trigEl.title = 'Selected: ' + selected.join(', ');
+      infoEl.textContent = `${selected.length} programs selected`;
+    }
+
+    const q = ($('#nepProgSearch') ? $('#nepProgSearch').value : '').trim().toLowerCase();
+    const allProgs = state._scopedPrograms || [];
+    const counts = state._scopedProgramCounts || {};
+    const visible = q
+      ? allProgs.filter(x => `${x} ${PROGRAM_DISPLAY[x] || ''}`.toLowerCase().includes(q))
+      : allProgs;
+
+    listEl.innerHTML = visible.length ? visible.map(p => {
+      const checked = selected.includes(p);
+      const disp = PROGRAM_DISPLAY[p] || p;
+      const groupTag = NON_LAD_SUBPROGRAMS.includes(p)
+        ? '<span class="badge badge-amber" style="font-size:9.5px;padding:1px 5px;margin-right:4px;">NON-LAD</span>'
+        : '<span class="badge badge-green" style="font-size:9.5px;padding:1px 5px;margin-right:4px;">LAD</span>';
+      return `
+        <label class="ms-option ${checked ? 'checked' : ''}" data-prog="${esc(p)}">
+          <input type="checkbox" value="${esc(p)}" ${checked ? 'checked' : ''} />
+          ${groupTag}
+          <span class="ms-opt-desc" title="${esc(disp)}">${esc(disp)}</span>
+          <span class="ms-opt-count">${fmtInt(counts[p] || 0)}</span>
+        </label>
+      `;
+    }).join('') : '<div class="muted" style="padding:12px;text-align:center;">No matching programs</div>';
+
+    listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener('change', () => toggleNepProgSelection(cb.value));
+    });
+  }
+
+  function toggleNepMileSelection(mile) {
+    const idx = state.nepFilters.milestones.indexOf(mile);
+    if (idx >= 0) state.nepFilters.milestones.splice(idx, 1);
+    else state.nepFilters.milestones.push(mile);
+    state.nepFilters.page = 1;
+    renderNepTab();
+  }
+
+  function renderNepMileMultiList() {
+    const listEl = $('#nepMileList');
+    const trigEl = $('#nepMileTrigger');
+    const trigText = $('#nepMileTriggerText');
+    const infoEl = $('#nepMileCountInfo');
+    if (!listEl) return;
+
+    const selected = state.nepFilters.milestones;
+    if (selected.length === 0) {
+      trigText.textContent = 'All Milestones';
+      trigEl.classList.remove('has-selection');
+      trigEl.title = 'All Milestones';
+      infoEl.textContent = 'All milestones shown';
+    } else if (selected.length === 1) {
+      const lbl = (MILESTONE_VISUALS[selected[0]] && MILESTONE_VISUALS[selected[0]].label) || selected[0];
+      trigText.textContent = lbl;
+      trigEl.classList.add('has-selection');
+      trigEl.title = 'Selected: ' + lbl;
+      infoEl.textContent = '1 milestone selected';
+    } else {
+      trigText.textContent = `${selected.length} milestones selected`;
+      trigEl.classList.add('has-selection');
+      trigEl.title = 'Selected: ' + selected.join(', ');
+      infoEl.textContent = `${selected.length} milestones selected`;
+    }
+
+    const q = ($('#nepMileSearch') ? $('#nepMileSearch').value : '').trim().toLowerCase();
+    const allMiles = state._scopedMilestones || [];
+    const counts = state._scopedMilestoneCounts || {};
+    const visible = q ? allMiles.filter(x => x.toLowerCase().includes(q)) : allMiles;
+
+    listEl.innerHTML = visible.length ? visible.map(m => {
+      const checked = selected.includes(m);
+      const disp = (MILESTONE_VISUALS[m] && MILESTONE_VISUALS[m].label) || m;
+      return `
+        <label class="ms-option ${checked ? 'checked' : ''}" data-mile="${esc(m)}">
+          <input type="checkbox" value="${esc(m)}" ${checked ? 'checked' : ''} />
+          <span class="ms-opt-desc" title="${esc(m)}">${esc(disp)}</span>
+          <span class="ms-opt-count">${fmtInt(counts[m] || 0)}</span>
+        </label>
+      `;
+    }).join('') : '<div class="muted" style="padding:12px;text-align:center;">No matching milestones</div>';
+
+    listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener('change', () => toggleNepMileSelection(cb.value));
+    });
   }
 
   function toggleNepRemarkSelection(rem) {
@@ -990,6 +1144,13 @@
     const optYears = Array.from(new Set(state.optool.map(r => (r.hDate || '').slice(0, 4)).filter(Boolean))).sort().reverse();
     fillSelect('#optYearFilter', optYears, 'All Years', state.optFilters.year);
 
+    const optTargetYears = Array.from(new Set(state.optool.map(r => r.targetYear || '(BLANK)'))).sort((a, b) => {
+      if (a === '(BLANK)') return 1;
+      if (b === '(BLANK)') return -1;
+      return b.localeCompare(a, undefined, { numeric: true });
+    });
+    fillSelect('#optTargetYearFilter', optTargetYears, 'All Target Years', state.optFilters.targetYear);
+
     $('#pillConsoCount').textContent = fmtInt(state.conso.length);
     $('#pillOptoolCount').textContent = fmtInt(state.optool.length);
     if ($('#pillPincsCount')) $('#pillPincsCount').textContent = fmtInt(state.pincs.length);
@@ -1037,8 +1198,8 @@
     const f = state.nepFilters;
     return state.conso.filter(r => {
       if (f.province !== 'ALL' && r.province !== f.province) return false;
-      if (!matchesProgramFilter(r, f.program, false)) return false;
-      if (f.milestone !== 'ALL' && (r.milestone || '(UNSPECIFIED)') !== f.milestone) return false;
+      if (!matchesProgramFilter(r, f.programs, false)) return false;
+      if (!matchesMilestonesFilter(r.milestone, f.milestones)) return false;
       if (f.marpo !== 'ALL') {
         if (f.marpo === '(UNASSIGNED / BLANK)') { if (r.marpo) return false; }
         else if (r.marpo !== f.marpo) return false;
@@ -1052,8 +1213,8 @@
     const f = state.nepFilters;
     return state.nep.filter(r => {
       if (f.province !== 'ALL' && r.province !== f.province) return false;
-      if (!matchesProgramFilter(r, f.program, true)) return false;
-      if (f.milestone !== 'ALL' && r.milestone !== f.milestone) return false;
+      if (!matchesProgramFilter(r, f.programs, true)) return false;
+      if (!matchesMilestonesFilter(r.milestone, f.milestones)) return false;
       if (f.marpo !== 'ALL') {
         if (f.marpo === '(UNASSIGNED / BLANK)') { if (r.marpo) return false; }
         else if (r.marpo !== f.marpo) return false;
@@ -1129,9 +1290,13 @@
 
     const untaggedMarpoRows = consoAccomp.filter(r => !r.marpo).length;
     const untaggedMilestoneRows = conso.filter(r => !r.milestone).length;
-    const mileScopeLabel = f.milestone === 'ALL' ? 'All Milestones' : ((MILESTONE_VISUALS[f.milestone] && MILESTONE_VISUALS[f.milestone].label) || f.milestone);
+    const mileScopeLabel = f.milestones.length === 0
+      ? 'All Milestones'
+      : f.milestones.length === 1
+        ? ((MILESTONE_VISUALS[f.milestones[0]] && MILESTONE_VISUALS[f.milestones[0]].label) || f.milestones[0])
+        : `${f.milestones.length} Milestones`;
     const scopeParts = [];
-    if (f.program !== 'ALL') scopeParts.push(f.program);
+    if (f.programs.length > 0) scopeParts.push(formatProgramScope(f.programs));
     if (isMarpoScoped) scopeParts.push(f.marpo);
     else scopeParts.push(mileScopeLabel);
     const scopeLabel = `(${scopeParts.join(' • ')})`;
@@ -1204,8 +1369,8 @@
     const provPerf = OFFICIAL_PROVINCES.map(p => {
       const pConso = state.conso.filter(r => {
         if (r.province !== p) return false;
-        if (!matchesProgramFilter(r, f.program, false)) return false;
-        if (f.milestone !== 'ALL' && (r.milestone || '(UNSPECIFIED)') !== f.milestone) return false;
+        if (!matchesProgramFilter(r, f.programs, false)) return false;
+        if (!matchesMilestonesFilter(r.milestone, f.milestones)) return false;
         if (f.marpo !== 'ALL') {
           if (f.marpo === '(UNASSIGNED / BLANK)') { if (r.marpo) return false; }
           else if (r.marpo !== f.marpo) return false;
@@ -1216,8 +1381,8 @@
       const pConsoAccomp = pConso.filter(isAccomplished);
       const pNep = state.nep.filter(r => {
         if (r.province !== p) return false;
-        if (!matchesProgramFilter(r, f.program, true)) return false;
-        if (f.milestone !== 'ALL' && r.milestone !== f.milestone) return false;
+        if (!matchesProgramFilter(r, f.programs, true)) return false;
+        if (!matchesMilestonesFilter(r.milestone, f.milestones)) return false;
         return true;
       });
       const t = isMarpoScoped
@@ -1242,9 +1407,7 @@
     renderProvincialColumnChart(provPerf, metric);
     renderProvincialDonuts(provPerf, metric);
 
-    // Aggregate per Milestone (official order, scoped to selected Program: LAD vs Non-LAD)
-    // In All Programs & NON-LAD views, display DNYD and DNYP as dedicated Non-LAD summary rows alongside Leasehold
-    const splitNonLadProgRows = (f.program === 'ALL' || f.program === 'NON-LAD') && f.milestone === 'ALL';
+    // Aggregate per Milestone (official order, scoped to multi-selected Programs & Milestones)
     const LAD_CORE_MILESTONES = [
       'CF DOCUMENTATION',
       'LAND SURVEY',
@@ -1252,17 +1415,36 @@
       'EP/CLOA REGISTRATION',
       'EP/CLOA DISTRIBUTED'
     ];
-    const DISPLAY_MILESTONE_ORDER = f.program === 'ALL'
-      ? (splitNonLadProgRows
-          ? [...LAD_CORE_MILESTONES, 'LEASEHOLD', 'DOCUMENTATION OF DNYD', 'DOCUMENTATION OF DNYP']
-          : [...LAD_CORE_MILESTONES, 'LEASEHOLD'])
-      : f.program === 'LEASEHOLD'
-        ? ['LEASEHOLD']
-        : (f.program === 'DOCUMENTATION OF DNYD' || f.program === 'DOCUMENTATION OF DNYP')
-          ? ['CF DOCUMENTATION', 'LAND SURVEY']
-          : f.program === 'NON-LAD'
-            ? (splitNonLadProgRows ? ['LEASEHOLD', 'DOCUMENTATION OF DNYD', 'DOCUMENTATION OF DNYP'] : ['CF DOCUMENTATION', 'LAND SURVEY', 'LEASEHOLD'])
-            : LAD_CORE_MILESTONES;
+    const progs = f.programs || [];
+    const hasSingleDny = progs.length === 1 && (progs[0] === 'DOCUMENTATION OF DNYD' || progs[0] === 'DOCUMENTATION OF DNYP');
+    const splitNonLadProgRows = !hasSingleDny && f.milestones.length === 0;
+
+    let DISPLAY_MILESTONE_ORDER;
+    if (progs.length === 0) {
+      DISPLAY_MILESTONE_ORDER = splitNonLadProgRows
+        ? [...LAD_CORE_MILESTONES, 'LEASEHOLD', 'DOCUMENTATION OF DNYD', 'DOCUMENTATION OF DNYP']
+        : [...LAD_CORE_MILESTONES, 'LEASEHOLD'];
+    } else if (hasSingleDny) {
+      DISPLAY_MILESTONE_ORDER = ['CF DOCUMENTATION', 'LAND SURVEY'];
+    } else {
+      const ordSet = new Set();
+      if (progs.some(p => !NON_LAD_SUBPROGRAMS.includes(p) && p !== 'NON-LAD')) {
+        LAD_CORE_MILESTONES.forEach(m => ordSet.add(m));
+      }
+      if (progs.includes('LEASEHOLD') || progs.includes('NON-LAD')) ordSet.add('LEASEHOLD');
+      if (progs.includes('DOCUMENTATION OF DNYD') || progs.includes('NON-LAD')) {
+        if (splitNonLadProgRows) ordSet.add('DOCUMENTATION OF DNYD');
+        else { ordSet.add('CF DOCUMENTATION'); ordSet.add('LAND SURVEY'); }
+      }
+      if (progs.includes('DOCUMENTATION OF DNYP') || progs.includes('NON-LAD')) {
+        if (splitNonLadProgRows) ordSet.add('DOCUMENTATION OF DNYP');
+        else { ordSet.add('CF DOCUMENTATION'); ordSet.add('LAND SURVEY'); }
+      }
+      DISPLAY_MILESTONE_ORDER = Array.from(ordSet);
+    }
+    if (f.milestones.length > 0) {
+      DISPLAY_MILESTONE_ORDER = DISPLAY_MILESTONE_ORDER.filter(m => f.milestones.includes(m));
+    }
 
     const resolveSummaryKey = (r) => {
       if (splitNonLadProgRows) {
@@ -1443,18 +1625,21 @@
     const plotH = H - padT - padB;
 
     // Upper Milestone Display Banner
-    const mileKey = f.milestone;
+    const selMiles = f.milestones || [];
+    const mileKey = selMiles.length === 1 ? selMiles[0] : 'ALL';
     const mileVis = mileKey !== 'ALL' ? MILESTONE_VISUALS[mileKey] : null;
     const mileAccent = mileVis ? mileVis.color : '#092c4c';
-    const mileTitle = mileKey === 'ALL'
+    const mileTitle = selMiles.length === 0
       ? 'All Milestones'
-      : (mileVis ? mileVis.label : mileKey);
+      : selMiles.length === 1
+        ? (mileVis ? mileVis.label : mileKey)
+        : selMiles.map(m => (MILESTONE_VISUALS[m] && MILESTONE_VISUALS[m].label) || m).join(', ');
     const mileIcon = mileVis
       ? mileVis.icon
       : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>';
     const extraScope = [];
     if (f.province !== 'ALL') extraScope.push(PROVINCE_DISPLAY[f.province] || f.province);
-    if (f.program !== 'ALL') extraScope.push(f.program);
+    if (f.programs && f.programs.length > 0) extraScope.push(formatProgramScope(f.programs));
     if (f.marpo !== 'ALL') extraScope.push('MARPO: ' + f.marpo);
     const scopedProvs = f.province !== 'ALL'
       ? provPerf.filter(p => p.province === f.province)
@@ -1769,18 +1954,20 @@
           };
           const mkUpper = String(r.milestone || '').trim().toUpperCase();
           const isNonLadProgRow = mkUpper === 'DOCUMENTATION OF DNYD' || mkUpper === 'DOCUMENTATION OF DNYP';
-          const isNonLad = mkUpper === 'LEASEHOLD' || isNonLadProgRow || isNonLadProgram(state.nepFilters.program);
-          const activeProg = state.nepFilters.program;
-          const progBadge = activeProg === 'DOCUMENTATION OF DNYD'
+          const selProgs = state.nepFilters.programs || [];
+          const onlyDnyd = selProgs.length === 1 && selProgs[0] === 'DOCUMENTATION OF DNYD';
+          const onlyDnyp = selProgs.length === 1 && selProgs[0] === 'DOCUMENTATION OF DNYP';
+          const isNonLad = mkUpper === 'LEASEHOLD' || isNonLadProgRow || isNonLadProgram(selProgs);
+          const progBadge = (onlyDnyd || mkUpper === 'DOCUMENTATION OF DNYD')
             ? '<span class="badge-prog badge-nonlad">Non-LAD • DNYD</span>'
-            : activeProg === 'DOCUMENTATION OF DNYP'
+            : (onlyDnyp || mkUpper === 'DOCUMENTATION OF DNYP')
               ? '<span class="badge-prog badge-nonlad">Non-LAD • DNYP</span>'
               : isNonLad
                 ? '<span class="badge-prog badge-nonlad">Non-LAD</span>'
                 : '<span class="badge-prog badge-lad">LAD</span>';
           const pct = r.target > 0 ? (r.accomp / r.target) * 100 : 0;
           const bal = Math.max(0, r.target - r.accomp);
-          const isRowSel = isNonLadProgRow ? state.nepFilters.program === r.milestone : state.nepFilters.milestone === r.milestone;
+          const isRowSel = isNonLadProgRow ? selProgs.includes(r.milestone) : (state.nepFilters.milestones || []).includes(r.milestone);
           return `
             <tr class="clickable ${isRowSel ? 'row-selected' : ''}" data-mile="${esc(r.milestone)}">
               <td class="col-center">${progBadge}</td>
@@ -1819,13 +2006,14 @@
         const m = tr.dataset.mile;
         if (m === '(UNSPECIFIED)') return;
         if (m === 'DOCUMENTATION OF DNYD' || m === 'DOCUMENTATION OF DNYP') {
-          state.nepFilters.program = state.nepFilters.program === m ? 'ALL' : m;
-          state.nepFilters.milestone = 'ALL';
-          if ($('#nepProgFilter')) $('#nepProgFilter').value = state.nepFilters.program;
-          if ($('#nepMileFilter')) $('#nepMileFilter').value = 'ALL';
+          const idx = state.nepFilters.programs.indexOf(m);
+          if (idx >= 0) state.nepFilters.programs.splice(idx, 1);
+          else state.nepFilters.programs.push(m);
+          state.nepFilters.milestones = [];
         } else {
-          state.nepFilters.milestone = state.nepFilters.milestone === m ? 'ALL' : m;
-          $('#nepMileFilter').value = state.nepFilters.milestone;
+          const idx = state.nepFilters.milestones.indexOf(m);
+          if (idx >= 0) state.nepFilters.milestones.splice(idx, 1);
+          else state.nepFilters.milestones.push(m);
         }
         state.nepFilters.page = 1;
         renderNepTab();
@@ -2875,6 +3063,7 @@
       if (f.codes.length > 0 && !f.codes.includes(r.hCode)) return false;
       if (f.prob !== 'ALL' && String(r.problematic) !== f.prob) return false;
       if (f.year !== 'ALL' && (r.hDate || '').slice(0, 4) !== f.year) return false;
+      if (f.targetYear !== 'ALL' && (r.targetYear || '(BLANK)') !== f.targetYear) return false;
       return true;
     });
   }
@@ -3009,6 +3198,79 @@
     const provSummary = Array.from(provMap.values()).sort((a, b) => b.lhs - a.lhs);
     state._lastOptProvSummary = provSummary;
     renderOptProvince(provSummary, totalLHs, metric);
+
+    // Summary per Municipality (with Current Status & Target Year breakdown)
+    const mcdMap = new Map();
+    const tyMap = new Map();
+    const allStageNames = Object.keys(STAGE_META);
+    for (const r of rows) {
+      const mcdName = r.mcd || '(UNSPECIFIED MUNICIPALITY)';
+      const provName = r.province || 'UNSPECIFIED';
+      const ty = r.targetYear || '(BLANK)';
+      const st = codeStage(r.hCode);
+      const val = optVal(r, metric);
+      const mKey = `${provName}||${mcdName}`;
+      if (!mcdMap.has(mKey)) {
+        mcdMap.set(mKey, {
+          key: mKey, province: provName, mcd: mcdName,
+          lhs: 0, totalArea: 0, computedArea: 0, carpable: 0, nonCarpable: 0,
+          workable: 0, problematic: 0,
+          highestCode: '', highestRank: -1, highestCodeDate: '', latestDate: '',
+          byStage: {}, byCode: {}, byTargetYear: {}, byTargetYearMetric: {}
+        });
+      }
+      const m = mcdMap.get(mKey);
+      m.lhs++;
+      m.totalArea += r.totalArea;
+      m.computedArea += r.computedArea;
+      m.carpable += r.carpable;
+      m.nonCarpable += r.nonCarpable;
+      if (r.problematic === 1) m.problematic++; else m.workable++;
+      m.byStage[st] = (m.byStage[st] || 0) + val;
+      m.byCode[r.hCode] = (m.byCode[r.hCode] || 0) + 1;
+      m.byTargetYear[ty] = (m.byTargetYear[ty] || 0) + 1;
+      m.byTargetYearMetric[ty] = (m.byTargetYearMetric[ty] || 0) + val;
+      if (r.hRank > m.highestRank || (r.hRank === m.highestRank && r.hDate > m.highestCodeDate)) {
+        m.highestRank = r.hRank;
+        m.highestCode = r.hCode;
+        m.highestCodeDate = r.hDate;
+      }
+      if (r.hDate && r.hDate > m.latestDate) m.latestDate = r.hDate;
+
+      if (!tyMap.has(ty)) {
+        tyMap.set(ty, {
+          targetYear: ty,
+          lhs: 0, totalArea: 0, carpable: 0, nonCarpable: 0,
+          workable: 0, problematic: 0,
+          highestCode: '', highestRank: -1, latestDate: '',
+          mcds: new Set(), byStage: {}, byCode: {}
+        });
+      }
+      const tObj = tyMap.get(ty);
+      tObj.lhs++;
+      tObj.totalArea += r.totalArea;
+      tObj.carpable += r.carpable;
+      tObj.nonCarpable += r.nonCarpable;
+      if (r.problematic === 1) tObj.problematic++; else tObj.workable++;
+      if (mcdName) tObj.mcds.add(mcdName);
+      tObj.byStage[st] = (tObj.byStage[st] || 0) + val;
+      tObj.byCode[r.hCode] = (tObj.byCode[r.hCode] || 0) + 1;
+      if (r.hRank > tObj.highestRank) {
+        tObj.highestRank = r.hRank;
+        tObj.highestCode = r.hCode;
+      }
+      if (r.hDate && r.hDate > tObj.latestDate) tObj.latestDate = r.hDate;
+    }
+
+    const optMcdSummary = Array.from(mcdMap.values()).sort((a, b) => b.lhs - a.lhs || b.carpable - a.carpable);
+    const optTySummary = Array.from(tyMap.values()).sort((a, b) => {
+      if (a.targetYear === '(BLANK)') return 1;
+      if (b.targetYear === '(BLANK)') return -1;
+      return b.targetYear.localeCompare(a.targetYear, undefined, { numeric: true });
+    });
+    state._lastOptMcdSummary = optMcdSummary;
+    state._lastOptTySummary = optTySummary;
+    renderOptMcdSection(optMcdSummary, optTySummary, allStageNames, totalLHs, metric);
 
     // Summary per Current Status (Highest Code & Date)
     const stMap = new Map();
@@ -3164,6 +3426,368 @@
     });
   }
 
+  function renderOptMcdSection(mcdSummary, tySummary, allStageNames, totalLHs, metric) {
+    const chartBox = $('#chartOptMcd');
+    const tbl = $('#tblOptMcd');
+    if (!tbl || !chartBox) return;
+
+    const f = state.optFilters;
+    const view = f.mcdView || 'status';
+    const q = (f.mcdSearch || '').trim().toLowerCase();
+    const getV = (o) => metric === 'carpable' ? o.carpable : metric === 'totalArea' ? o.totalArea : o.lhs;
+    const fmtMV = (v) => metric === 'lhs' ? fmtInt(v) : fmtAreaShort(v);
+
+    const searchMcds = q
+      ? mcdSummary.filter(m => `${m.mcd} ${m.province} ${Object.keys(m.byTargetYear).join(' ')} ${Object.keys(m.byCode).join(' ')}`.toLowerCase().includes(q))
+      : mcdSummary;
+    const searchTys = q
+      ? tySummary.filter(t => `${t.targetYear} ${Array.from(t.mcds).join(' ')}`.toLowerCase().includes(q))
+      : tySummary;
+
+    const topCodesSummary = (byCodeObj) => {
+      return Object.entries(byCodeObj)
+        .sort((a, b) => b[1] - a[1] || codeRank(b[0]) - codeRank(a[0]))
+        .slice(0, 4)
+        .map(([c, cnt]) => {
+          const stColor = STAGE_META[codeStage(c)].color;
+          return `<span class="opt-mini-pill" title="${esc(c + ': ' + (CODE_DESCRIPTIONS[c] || c))}"><span class="code-pill" style="background:${stColor};padding:0 4px;font-size:9.5px;">${esc(c)}</span>${fmtInt(cnt)}</span>`;
+        }).join('');
+    };
+    const tyBadgesHtml = (byTyObj) => {
+      return Object.entries(byTyObj)
+        .sort((a, b) => {
+          if (a[0] === '(BLANK)') return 1;
+          if (b[0] === '(BLANK)') return -1;
+          return b[0].localeCompare(a[0], undefined, { numeric: true });
+        })
+        .map(([ty, cnt]) => `<span class="opt-ty-pill ${ty === '(BLANK)' ? 'is-blank' : ''}">${esc(ty)}: <strong>${fmtInt(cnt)}</strong></span>`)
+        .join('');
+    };
+
+    // Chart Rendering
+    if (view === 'targetYear') {
+      const maxV = Math.max(1, ...searchTys.map(getV));
+      chartBox.innerHTML = `
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#15803d;"></span>Workable LHs</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#dc2626;"></span>Problematic LHs</span>
+          <span class="muted" style="margin-left:auto;font-size:11.5px;">Click any Target Year bar or row to filter</span>
+        </div>
+        <div class="hbar-list">
+          ${searchTys.length ? searchTys.map(t => {
+            const val = getV(t);
+            const totalPctW = (val / maxV) * 100;
+            const wFrac = t.lhs ? (t.workable / t.lhs) : 0;
+            const sel = f.targetYear === t.targetYear ? 'selected' : '';
+            return `
+              <div class="hbar-row ${sel}" data-ty="${esc(t.targetYear)}">
+                <div class="hbar-label"><strong>${t.targetYear === '(BLANK)' ? 'Blank Target Year' : 'Target Year ' + esc(t.targetYear)}</strong><small>${fmtInt(t.mcds.size)} Municipalities • Max Code: ${esc(t.highestCode || '—')}</small></div>
+                <div class="hbar-track">
+                  <div class="hbar-fill seg-left" style="width:${totalPctW * wFrac}%;background:#15803d;"></div>
+                  <div class="hbar-fill seg-right" style="width:${totalPctW * (1 - wFrac)}%;background:#dc2626;"></div>
+                </div>
+                <div class="hbar-val">${fmtMetric(val, metric)}<small>${fmtInt(t.lhs)} LHs (${totalLHs ? ((t.lhs / totalLHs) * 100).toFixed(1) : '0.0'}%)</small></div>
+              </div>
+            `;
+          }).join('') : '<div class="muted" style="padding:18px;text-align:center;">No Target Year records match current filters.</div>'}
+        </div>
+      `;
+      $$('#chartOptMcd .hbar-row[data-ty]').forEach((el, idx) => {
+        const t = searchTys[idx];
+        bindTooltip(el, `<strong>Target Year: ${esc(t.targetYear)}</strong><br>LHs: ${fmtInt(t.lhs)} (${fmtInt(t.workable)} Workable / ${fmtInt(t.problematic)} Prob.)<br>CARPable: ${fmtArea(t.carpable)} Has<br>Municipalities: ${fmtInt(t.mcds.size)}`);
+        el.addEventListener('click', () => {
+          state.optFilters.targetYear = state.optFilters.targetYear === t.targetYear ? 'ALL' : t.targetYear;
+          if ($('#optTargetYearFilter')) $('#optTargetYearFilter').value = state.optFilters.targetYear;
+          state.optFilters.page = 1;
+          renderOptoolTab();
+        });
+      });
+    } else {
+      const chartRows = f.province !== 'ALL' ? searchMcds : searchMcds.slice(0, 15);
+      const maxV = Math.max(1, ...chartRows.map(getV));
+      chartBox.innerHTML = `
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#15803d;"></span>Workable LHs</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#dc2626;"></span>Problematic LHs</span>
+          <span class="muted" style="margin-left:auto;font-size:11.5px;">${f.province !== 'ALL' ? `All ${fmtInt(chartRows.length)} Municipalities in ${esc(f.province)}` : `Top ${fmtInt(chartRows.length)} of ${fmtInt(searchMcds.length)} Municipalities`} • Click bar to filter</span>
+        </div>
+        <div class="hbar-list">
+          ${chartRows.length ? chartRows.map(m => {
+            const val = getV(m);
+            const totalPctW = (val / maxV) * 100;
+            const wFrac = m.lhs ? (m.workable / m.lhs) : 0;
+            const sel = f.mcd === m.mcd ? 'selected' : '';
+            return `
+              <div class="hbar-row ${sel}" data-mcd="${esc(m.mcd)}" data-prov="${esc(m.province)}">
+                <div class="hbar-label" title="${esc(m.mcd + ' (' + m.province + ')')}"><strong>${esc(m.mcd)}</strong><small>${esc(m.province)} • Max: ${esc(m.highestCode || '—')}</small></div>
+                <div class="hbar-track">
+                  <div class="hbar-fill seg-left" style="width:${totalPctW * wFrac}%;background:#15803d;"></div>
+                  <div class="hbar-fill seg-right" style="width:${totalPctW * (1 - wFrac)}%;background:#dc2626;"></div>
+                </div>
+                <div class="hbar-val">${fmtMetric(val, metric)}<small>${fmtInt(m.lhs)} LHs • ${fmtAreaShort(m.carpable)} Has</small></div>
+              </div>
+            `;
+          }).join('') : '<div class="muted" style="padding:18px;text-align:center;">No municipalities match current filters.</div>'}
+        </div>
+      `;
+      $$('#chartOptMcd .hbar-row[data-mcd]').forEach((el, idx) => {
+        const m = chartRows[idx];
+        bindTooltip(el, `<strong>${esc(m.mcd)}</strong> (${esc(m.province)})<br>LHs: ${fmtInt(m.lhs)} (${fmtInt(m.workable)} Workable / ${fmtInt(m.problematic)} Prob.)<br>CARPable: ${fmtArea(m.carpable)} Has<br>Highest Code: <strong>${esc(m.highestCode)}</strong> (${fmtDateDisplay(m.highestCodeDate)})`);
+        el.addEventListener('click', () => {
+          state.optFilters.mcd = state.optFilters.mcd === m.mcd ? 'ALL' : m.mcd;
+          if ($('#optMcdFilter')) $('#optMcdFilter').value = state.optFilters.mcd;
+          state.optFilters.page = 1;
+          renderOptoolTab();
+        });
+      });
+    }
+
+    // Table Rendering across 4 Views
+    tbl.classList.remove('excel-filter-table');
+    if (view === 'targetYear') {
+      const sumTot = searchTys.reduce((s, t) => s + t.totalArea, 0);
+      const sumCarp = searchTys.reduce((s, t) => s + t.carpable, 0);
+      const sumWork = searchTys.reduce((s, t) => s + t.workable, 0);
+      const sumProb = searchTys.reduce((s, t) => s + t.problematic, 0);
+      const sumLhs = searchTys.reduce((s, t) => s + t.lhs, 0);
+
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th>Target Year</th>
+            <th class="num">LHs</th>
+            <th class="num">% Share</th>
+            <th class="num">Area per Title</th>
+            <th class="num">CARPable (Has.)</th>
+            <th class="num">Workable</th>
+            <th class="num">Problematic</th>
+            <th class="num">Municipalities</th>
+            <th>Top Status Codes (Highest Code)</th>
+            <th>Highest Code</th>
+            <th>Latest Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${searchTys.length ? searchTys.map(t => `
+            <tr class="clickable ${f.targetYear === t.targetYear ? 'row-selected' : ''}" data-ty="${esc(t.targetYear)}">
+              <td><strong>${t.targetYear === '(BLANK)' ? '<span class="muted">(Blank)</span>' : esc(t.targetYear)}</strong></td>
+              <td class="num"><strong>${fmtInt(t.lhs)}</strong></td>
+              <td class="num">${totalLHs ? ((t.lhs / totalLHs) * 100).toFixed(1) + '%' : '—'}</td>
+              <td class="num">${fmtAreaShort(t.totalArea)}</td>
+              <td class="num"><strong>${fmtAreaShort(t.carpable)}</strong></td>
+              <td class="num"><span class="badge badge-green">${fmtInt(t.workable)}</span></td>
+              <td class="num"><span class="badge badge-red">${fmtInt(t.problematic)}</span></td>
+              <td class="num">${fmtInt(t.mcds.size)}</td>
+              <td><div class="opt-mini-pills">${topCodesSummary(t.byCode)}</div></td>
+              <td><span class="code-pill" style="background:${STAGE_META[codeStage(t.highestCode)].color};">${esc(t.highestCode || '—')}</span></td>
+              <td style="white-space:nowrap;">${fmtDateDisplay(t.latestDate)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="11" style="text-align:center;padding:20px;" class="muted">No matching Target Year data.</td></tr>'}
+        </tbody>
+        ${searchTys.length ? `
+        <tfoot>
+          <tr>
+            <td>TOTAL (${fmtInt(searchTys.length)} Target Years)</td>
+            <td class="num">${fmtInt(sumLhs)}</td>
+            <td class="num">${totalLHs ? ((sumLhs / totalLHs) * 100).toFixed(1) + '%' : '—'}</td>
+            <td class="num">${fmtAreaShort(sumTot)}</td>
+            <td class="num">${fmtAreaShort(sumCarp)}</td>
+            <td class="num">${fmtInt(sumWork)}</td>
+            <td class="num">${fmtInt(sumProb)}</td>
+            <td></td>
+            <td colspan="3"></td>
+          </tr>
+        </tfoot>` : ''}
+      `;
+      $$('#tblOptMcd tbody tr[data-ty]').forEach(tr => {
+        tr.addEventListener('click', () => {
+          state.optFilters.targetYear = state.optFilters.targetYear === tr.dataset.ty ? 'ALL' : tr.dataset.ty;
+          if ($('#optTargetYearFilter')) $('#optTargetYearFilter').value = state.optFilters.targetYear;
+          state.optFilters.page = 1;
+          renderOptoolTab();
+        });
+      });
+    } else if (view === 'stageMatrix') {
+      const colTotals = {};
+      allStageNames.forEach(st => { colTotals[st] = searchMcds.reduce((acc, m) => acc + (m.byStage[st] || 0), 0); });
+      const grand = Object.values(colTotals).reduce((a, b) => a + b, 0);
+
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Province</th>
+            <th>Municipality</th>
+            ${allStageNames.map(st => `<th class="num">${esc(st)}</th>`).join('')}
+            <th class="num">Total (${metric === 'lhs' ? 'LHs' : 'Has'})</th>
+            <th class="num">Workable / Prob.</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${searchMcds.length ? searchMcds.map((m, idx) => {
+            const rowTot = getV(m);
+            return `
+              <tr class="clickable ${f.mcd === m.mcd ? 'row-selected' : ''}" data-mcd="${esc(m.mcd)}">
+                <td>${idx + 1}</td>
+                <td>${esc(m.province)}</td>
+                <td><strong>${esc(m.mcd)}</strong></td>
+                ${allStageNames.map(st => `<td class="num">${m.byStage[st] ? fmtMV(m.byStage[st]) : '<span class="muted">—</span>'}</td>`).join('')}
+                <td class="num"><strong>${fmtMV(rowTot)}</strong></td>
+                <td class="num"><span class="badge badge-green">${fmtInt(m.workable)}</span> / <span class="badge badge-red">${fmtInt(m.problematic)}</span></td>
+              </tr>
+            `;
+          }).join('') : `<tr><td colspan="${allStageNames.length + 5}" style="text-align:center;padding:20px;" class="muted">No matching municipalities.</td></tr>`}
+        </tbody>
+        ${searchMcds.length ? `
+        <tfoot>
+          <tr>
+            <td colspan="3">TOTAL (${fmtInt(searchMcds.length)} Municipalities)</td>
+            ${allStageNames.map(st => `<td class="num">${fmtMV(colTotals[st])}</td>`).join('')}
+            <td class="num">${fmtMV(grand)}</td>
+            <td></td>
+          </tr>
+        </tfoot>` : ''}
+      `;
+    } else if (view === 'mcdTargetYear') {
+      const tyCols = tySummary.map(t => t.targetYear);
+      const colTotals = {};
+      tyCols.forEach(ty => { colTotals[ty] = searchMcds.reduce((acc, m) => acc + (m.byTargetYearMetric[ty] || 0), 0); });
+      const grand = Object.values(colTotals).reduce((a, b) => a + b, 0);
+
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Province</th>
+            <th>Municipality</th>
+            ${tyCols.map(ty => `<th class="num">${ty === '(BLANK)' ? 'Blank Year' : esc(ty)}</th>`).join('')}
+            <th class="num">Total (${metric === 'lhs' ? 'LHs' : 'Has'})</th>
+            <th>Highest Code</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${searchMcds.length ? searchMcds.map((m, idx) => `
+            <tr class="clickable ${f.mcd === m.mcd ? 'row-selected' : ''}" data-mcd="${esc(m.mcd)}">
+              <td>${idx + 1}</td>
+              <td>${esc(m.province)}</td>
+              <td><strong>${esc(m.mcd)}</strong></td>
+              ${tyCols.map(ty => `<td class="num">${m.byTargetYearMetric[ty] ? fmtMV(m.byTargetYearMetric[ty]) : '<span class="muted">—</span>'}</td>`).join('')}
+              <td class="num"><strong>${fmtMV(getV(m))}</strong></td>
+              <td><span class="code-pill" style="background:${STAGE_META[codeStage(m.highestCode)].color};">${esc(m.highestCode || '—')}</span></td>
+            </tr>
+          `).join('') : `<tr><td colspan="${tyCols.length + 5}" style="text-align:center;padding:20px;" class="muted">No matching municipalities.</td></tr>`}
+        </tbody>
+        ${searchMcds.length ? `
+        <tfoot>
+          <tr>
+            <td colspan="3">TOTAL (${fmtInt(searchMcds.length)} Municipalities)</td>
+            ${tyCols.map(ty => `<td class="num">${fmtMV(colTotals[ty])}</td>`).join('')}
+            <td class="num">${fmtMV(grand)}</td>
+            <td></td>
+          </tr>
+        </tfoot>` : ''}
+      `;
+    } else {
+      // Default View: Municipality + Status + Target Year
+      const optMcdColDefs = [
+        { key: 'province', label: 'Province', getVal: m => m.province },
+        { key: 'mcd', label: 'Municipality', getVal: m => m.mcd },
+        { key: 'lhs', label: 'LHs', num: true, getVal: m => fmtInt(m.lhs) },
+        { key: 'carpable', label: 'CARPable (Has.)', num: true, getVal: m => fmtAreaShort(m.carpable) },
+        { key: 'work', label: 'Workable', num: true, getVal: m => fmtInt(m.workable) },
+        { key: 'prob', label: 'Problematic', num: true, getVal: m => fmtInt(m.problematic) },
+        { key: 'codes', label: 'Current Status (Top Codes)', getVals: m => Object.keys(m.byCode) },
+        { key: 'targetYears', label: 'Target Year(s)', getVals: m => Object.keys(m.byTargetYear) },
+        { key: 'hCode', label: 'Highest Code', getVal: m => m.highestCode, sortVals: (a, b) => codeRank(a) - codeRank(b) }
+      ];
+      const filteredMcds = applyExcelColFilters(searchMcds, state.colFilters.optMcd, optMcdColDefs);
+      const sumLhs = filteredMcds.reduce((s, m) => s + m.lhs, 0);
+      const sumCarp = filteredMcds.reduce((s, m) => s + m.carpable, 0);
+      const sumWork = filteredMcds.reduce((s, m) => s + m.workable, 0);
+      const sumProb = filteredMcds.reduce((s, m) => s + m.problematic, 0);
+      const activeColCount = Object.keys(state.colFilters.optMcd).length;
+
+      tbl.classList.add('excel-filter-table');
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th style="width:38px;">#</th>
+            ${optMcdColDefs.map(cd => buildExcelTh(cd, state.colFilters.optMcd[cd.key] instanceof Set)).join('')}
+            <th>
+              ${activeColCount > 0
+                ? `<button type="button" id="optMcdColClear" class="xf-clear-th-btn">Clear (${activeColCount})</button>`
+                : 'Latest Date'}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filteredMcds.length ? filteredMcds.map((m, idx) => `
+            <tr class="clickable ${f.mcd === m.mcd ? 'row-selected' : ''}" data-mcd="${esc(m.mcd)}">
+              <td>${idx + 1}</td>
+              <td>${esc(m.province)}</td>
+              <td><strong>${esc(m.mcd)}</strong></td>
+              <td class="num"><strong>${fmtInt(m.lhs)}</strong></td>
+              <td class="num"><strong>${fmtAreaShort(m.carpable)}</strong></td>
+              <td class="num"><span class="badge badge-green">${fmtInt(m.workable)}</span></td>
+              <td class="num"><span class="badge badge-red">${fmtInt(m.problematic)}</span></td>
+              <td><div class="opt-mini-pills">${topCodesSummary(m.byCode)}</div></td>
+              <td><div class="opt-mini-pills">${tyBadgesHtml(m.byTargetYear)}</div></td>
+              <td><span class="code-pill" style="background:${STAGE_META[codeStage(m.highestCode)].color};">${esc(m.highestCode || '—')}</span></td>
+              <td style="white-space:nowrap;">${fmtDateDisplay(m.latestDate)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="11" style="text-align:center;padding:22px;" class="muted">No matching municipalities.</td></tr>'}
+        </tbody>
+        ${filteredMcds.length ? `
+        <tfoot>
+          <tr>
+            <td colspan="3">TOTAL (${fmtInt(filteredMcds.length)} Municipalities)</td>
+            <td class="num">${fmtInt(sumLhs)}</td>
+            <td class="num">${fmtAreaShort(sumCarp)}</td>
+            <td class="num">${fmtInt(sumWork)}</td>
+            <td class="num">${fmtInt(sumProb)}</td>
+            <td colspan="4"></td>
+          </tr>
+        </tfoot>` : ''}
+      `;
+
+      $$('#tblOptMcd .xf-trigger').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const def = optMcdColDefs.find(c => c.key === btn.dataset.xfCol);
+          if (!def) return;
+          openExcelColFilterPopover(btn, {
+            colDef: def,
+            allRows: searchMcds,
+            filterMap: state.colFilters.optMcd,
+            colDefs: optMcdColDefs,
+            onApply: () => renderOptMcdSection(mcdSummary, tySummary, allStageNames, totalLHs, metric)
+          });
+        });
+      });
+      const btnClr = $('#optMcdColClear');
+      if (btnClr) {
+        btnClr.addEventListener('click', () => {
+          state.colFilters.optMcd = {};
+          renderOptMcdSection(mcdSummary, tySummary, allStageNames, totalLHs, metric);
+        });
+      }
+    }
+
+    if (view !== 'targetYear') {
+      $$('#tblOptMcd tbody tr[data-mcd]').forEach(tr => {
+        tr.addEventListener('click', () => {
+          const mcd = tr.dataset.mcd;
+          state.optFilters.mcd = state.optFilters.mcd === mcd ? 'ALL' : mcd;
+          if ($('#optMcdFilter')) $('#optMcdFilter').value = state.optFilters.mcd;
+          state.optFilters.page = 1;
+          renderOptoolTab();
+        });
+      });
+    }
+
+    paginateRenderedTable('#tblOptMcd', 10, [10, 25, 50, 5000]);
+  }
+
   function renderOptStatusChart(statusSummary, totalLHs, metric) {
     const box = $('#chartOptStatus');
     const getV = (s) => metric === 'carpable' ? s.carpable : metric === 'totalArea' ? s.totalArea : s.lhs;
@@ -3307,6 +3931,7 @@
     { key: 'mcd', label: 'Municipality', getVal: r => r.mcd },
     { key: 'lo', label: 'Landowner', getVal: r => r.lo },
     { key: 'moa', label: 'MOA', getVal: r => r.moa },
+    { key: 'targetYear', label: 'Target Year', getVal: r => r.targetYear || '' },
     { key: 'carpable', label: 'CARPable (Has.)', num: true, getVal: r => fmtArea(r.carpable) },
     { key: 'work', label: 'Workability', getVal: r => r.problematic === 1 ? 'Problematic' : 'Workable' },
     { key: 'raw', label: 'Raw CurrentStatus', getVal: r => r.rawStatus },
@@ -3318,7 +3943,7 @@
   function renderOptLedger(rows) {
     const q = state.optFilters.search.trim().toLowerCase();
     const searchBase = q ? rows.filter(r =>
-      `${r.lhid} ${r.title} ${r.lo} ${r.province} ${r.mcd} ${r.barangay} ${r.hCode} ${r.rawStatus} ${r.moa}`.toLowerCase().includes(q)
+      `${r.lhid} ${r.title} ${r.lo} ${r.province} ${r.mcd} ${r.barangay} ${r.targetYear} ${r.hCode} ${r.rawStatus} ${r.moa}`.toLowerCase().includes(q)
     ) : rows;
     const filtered = applyExcelColFilters(searchBase, state.colFilters.opt, OPT_COL_DEFS);
     const activeColCount = Object.keys(state.colFilters.opt).length;
@@ -3358,6 +3983,7 @@
               <td>${esc(r.mcd)}</td>
               <td>${esc(r.lo || '—')}</td>
               <td>${esc(r.moa || '—')}</td>
+              <td>${r.targetYear ? `<span class="opt-ty-pill">${esc(r.targetYear)}</span>` : '<span class="muted">—</span>'}</td>
               <td class="num">${fmtArea(r.carpable)}</td>
               <td>${r.problematic === 1 ? '<span class="badge badge-red">Problematic</span>' : '<span class="badge badge-green">Workable</span>'}</td>
               <td style="max-width:210px;font-size:11.5px;color:#475569;">
@@ -3369,7 +3995,7 @@
               <td style="max-width:240px;font-size:11.8px;">${esc(CODE_DESCRIPTIONS[r.hCode] || r.hCode)}</td>
             </tr>
           `;
-        }).join('') : '<tr><td colspan="11" style="text-align:center;padding:24px;" class="muted">No matching Optool Balance records.</td></tr>'}
+        }).join('') : '<tr><td colspan="12" style="text-align:center;padding:24px;" class="muted">No matching Optool Balance records.</td></tr>'}
       </tbody>
     `;
 
@@ -4339,51 +4965,95 @@
     $$('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
     $$('.modal-overlay').forEach(ov => ov.addEventListener('click', (e) => { if (e.target === ov) closeModal(ov.id); }));
 
+    // Shared multi-select popover open/close helper
+    const bindMultiDropdown = (wrapSel, trigSel, menuSel, searchSel, doneSel, onSearch) => {
+      const wrap = $(wrapSel);
+      const trig = $(trigSel);
+      const menu = $(menuSel);
+      if (!wrap || !trig) return;
+      trig.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const opening = !wrap.classList.contains('open');
+        $$('.multiselect.open').forEach(el => {
+          el.classList.remove('open');
+          const t = el.querySelector('.multiselect-trigger');
+          if (t) t.setAttribute('aria-expanded', 'false');
+        });
+        if (opening) {
+          wrap.classList.add('open');
+          trig.setAttribute('aria-expanded', 'true');
+          if (searchSel && $(searchSel)) $(searchSel).focus();
+        }
+      });
+      if (menu) menu.addEventListener('click', (e) => e.stopPropagation());
+      if (doneSel && $(doneSel)) {
+        $(doneSel).addEventListener('click', () => {
+          wrap.classList.remove('open');
+          trig.setAttribute('aria-expanded', 'false');
+        });
+      }
+      if (searchSel && $(searchSel) && onSearch) $(searchSel).addEventListener('input', onSearch);
+    };
+    document.addEventListener('click', () => {
+      $$('.multiselect.open').forEach(el => {
+        el.classList.remove('open');
+        const t = el.querySelector('.multiselect-trigger');
+        if (t) t.setAttribute('aria-expanded', 'false');
+      });
+    });
+
     // Tab 1 Filter Events
     $('#nepProvFilter').addEventListener('change', e => { state.nepFilters.province = e.target.value; state.nepFilters.page = 1; renderNepTab(); });
-    $('#nepProgFilter').addEventListener('change', e => { state.nepFilters.program = e.target.value; state.nepFilters.page = 1; renderNepTab(); });
-    $('#nepMileFilter').addEventListener('change', e => { state.nepFilters.milestone = e.target.value; state.nepFilters.page = 1; renderNepTab(); });
+    bindMultiDropdown('#nepProgMulti', '#nepProgTrigger', '#nepProgMenu', '#nepProgSearch', '#nepProgDone', renderNepProgMultiList);
+    $$('#nepProgMulti .ms-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const avail = state._scopedPrograms || [];
+        const preset = chip.dataset.ppreset;
+        if (preset === 'clear') state.nepFilters.programs = [];
+        else if (preset === 'lad') state.nepFilters.programs = avail.filter(p => p === 'REGULAR LAD');
+        else if (preset === 'nonlad') state.nepFilters.programs = avail.filter(p => NON_LAD_SUBPROGRAMS.includes(p));
+        else if (preset === 'dny') state.nepFilters.programs = avail.filter(p => p === 'DOCUMENTATION OF DNYD' || p === 'DOCUMENTATION OF DNYP');
+        state.nepFilters.page = 1;
+        renderNepTab();
+      });
+    });
+
+    bindMultiDropdown('#nepMileMulti', '#nepMileTrigger', '#nepMileMenu', '#nepMileSearch', '#nepMileDone', renderNepMileMultiList);
+    $$('#nepMileMulti .ms-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const avail = state._scopedMilestones || [];
+        const preset = chip.dataset.mpreset;
+        if (preset === 'clear') state.nepFilters.milestones = [];
+        else if (preset === 'ladcore') state.nepFilters.milestones = avail.filter(m => m !== 'LEASEHOLD');
+        else if (preset === 'cf_survey') state.nepFilters.milestones = avail.filter(m => m === 'CF DOCUMENTATION' || m === 'LAND SURVEY');
+        else if (preset === 'epcloa') state.nepFilters.milestones = avail.filter(m => m === 'EP/CLOA REGISTRATION' || m === 'EP/CLOA DISTRIBUTED');
+        state.nepFilters.page = 1;
+        renderNepTab();
+      });
+    });
+
     $('#nepMarpoFilter').addEventListener('change', e => { state.nepFilters.marpo = e.target.value; state.nepFilters.page = 1; renderNepTab(); });
-    // Multi-Select Remarks Dropdown Events
-    const remMulti = $('#nepRemarksMulti');
-    const remTrigger = $('#nepRemarksTrigger');
-    if (remMulti && remTrigger) {
-      remTrigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const open = !remMulti.classList.contains('open');
-        remMulti.classList.toggle('open', open);
-        remTrigger.setAttribute('aria-expanded', String(open));
-        if (open && $('#nepRemarksSearch')) $('#nepRemarksSearch').focus();
+    bindMultiDropdown('#nepRemarksMulti', '#nepRemarksTrigger', '#nepRemarksMenu', '#nepRemarksSearch', '#nepRemarksDone', renderNepRemarksMultiList);
+    $$('#nepRemarksMulti .ms-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const allRems = state._scopedRemarks || [];
+        const preset = chip.dataset.rpreset;
+        if (preset === 'clear') state.nepFilters.remarks = [];
+        else if (preset === 'has') state.nepFilters.remarks = allRems.filter(x => x !== '(NO REMARKS / BLANK)');
+        else if (preset === 'blank') state.nepFilters.remarks = allRems.filter(x => x === '(NO REMARKS / BLANK)');
+        state.nepFilters.page = 1;
+        renderNepTab();
       });
-      $('#nepRemarksMenu').addEventListener('click', (e) => e.stopPropagation());
-      document.addEventListener('click', () => {
-        remMulti.classList.remove('open');
-        remTrigger.setAttribute('aria-expanded', 'false');
-      });
-      $('#nepRemarksDone').addEventListener('click', () => {
-        remMulti.classList.remove('open');
-        remTrigger.setAttribute('aria-expanded', 'false');
-      });
-      $('#nepRemarksSearch').addEventListener('input', renderNepRemarksMultiList);
-      $$('#nepRemarksMulti .ms-chip').forEach(chip => {
-        chip.addEventListener('click', () => {
-          const allRems = state._scopedRemarks || [];
-          const preset = chip.dataset.rpreset;
-          if (preset === 'clear') state.nepFilters.remarks = [];
-          else if (preset === 'has') state.nepFilters.remarks = allRems.filter(x => x !== '(NO REMARKS / BLANK)');
-          else if (preset === 'blank') state.nepFilters.remarks = allRems.filter(x => x === '(NO REMARKS / BLANK)');
-          state.nepFilters.page = 1;
-          renderNepTab();
-        });
-      });
-    }
+    });
     $('#chkIncludeBlankMarpo').addEventListener('change', e => { state.nepFilters.includeBlankMarpo = e.target.checked; renderNepTab(); });
     $('#consoSearch').addEventListener('input', e => { state.nepFilters.search = e.target.value; state.nepFilters.page = 1; renderConsoLedger(getFilteredConso()); });
     $('#btnNepReset').addEventListener('click', () => {
-      Object.assign(state.nepFilters, { province: 'ALL', program: 'ALL', milestone: 'ALL', marpo: 'ALL', remarks: [], search: '', mcdSearch: '', page: 1 });
+      Object.assign(state.nepFilters, { province: 'ALL', programs: [], milestones: [], marpo: 'ALL', remarks: [], search: '', mcdSearch: '', page: 1 });
       state.colFilters.mcd = {};
       state.colFilters.conso = {};
-      $('#nepProvFilter').value = 'ALL'; $('#nepProgFilter').value = 'ALL'; $('#nepMileFilter').value = 'ALL'; $('#nepMarpoFilter').value = 'ALL';
+      $('#nepProvFilter').value = 'ALL'; $('#nepMarpoFilter').value = 'ALL';
+      if ($('#nepProgSearch')) $('#nepProgSearch').value = '';
+      if ($('#nepMileSearch')) $('#nepMileSearch').value = '';
       if ($('#nepRemarksSearch')) $('#nepRemarksSearch').value = '';
       if ($('#mcdSummarySearch')) $('#mcdSummarySearch').value = '';
       $('#consoSearch').value = '';
@@ -4456,51 +5126,49 @@
     $('#optProvFilter').addEventListener('change', e => { state.optFilters.province = e.target.value; populateOptMcd(); state.optFilters.page = 1; renderOptoolTab(); });
     $('#optMcdFilter').addEventListener('change', e => { state.optFilters.mcd = e.target.value; state.optFilters.page = 1; renderOptoolTab(); });
     $('#optStageFilter').addEventListener('change', e => { state.optFilters.stage = e.target.value; state.optFilters.page = 1; renderOptoolTab(); });
-    // Multi-Select Highest Code Dropdown Events
-    const optMulti = $('#optCodeMulti');
-    const optTrigger = $('#optCodeTrigger');
-    if (optMulti && optTrigger) {
-      optTrigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const open = !optMulti.classList.contains('open');
-        optMulti.classList.toggle('open', open);
-        optTrigger.setAttribute('aria-expanded', String(open));
-        if (open && $('#optCodeSearch')) $('#optCodeSearch').focus();
+    bindMultiDropdown('#optCodeMulti', '#optCodeTrigger', '#optCodeMenu', '#optCodeSearch', '#optCodeDone', renderOptCodeMultiList);
+    $$('#optCodeMulti .ms-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const allCodes = state._allOptCodes || [];
+        const preset = chip.dataset.preset;
+        if (preset === 'clear') state.optFilters.codes = [];
+        else if (preset === 'quickwins') state.optFilters.codes = allCodes.filter(c => codeRank(c) >= codeRank('10'));
+        else if (preset === 'ficf') state.optFilters.codes = allCodes.filter(c => codeRank(c) >= codeRank('5.0') && codeRank(c) < codeRank('10'));
+        else if (preset === 'survey') state.optFilters.codes = allCodes.filter(c => codeRank(c) >= codeRank('3.0') && codeRank(c) < codeRank('5.0'));
+        state.optFilters.page = 1;
+        renderOptCodeMultiList();
+        renderOptoolTab();
       });
-      $('#optCodeMenu').addEventListener('click', (e) => e.stopPropagation());
-      document.addEventListener('click', () => {
-        optMulti.classList.remove('open');
-        optTrigger.setAttribute('aria-expanded', 'false');
-      });
-      $('#optCodeDone').addEventListener('click', () => {
-        optMulti.classList.remove('open');
-        optTrigger.setAttribute('aria-expanded', 'false');
-      });
-      $('#optCodeSearch').addEventListener('input', renderOptCodeMultiList);
-      $$('#optCodeMulti .ms-chip').forEach(chip => {
-        chip.addEventListener('click', () => {
-          const allCodes = state._allOptCodes || [];
-          const preset = chip.dataset.preset;
-          if (preset === 'clear') state.optFilters.codes = [];
-          else if (preset === 'quickwins') state.optFilters.codes = allCodes.filter(c => codeRank(c) >= codeRank('10'));
-          else if (preset === 'ficf') state.optFilters.codes = allCodes.filter(c => codeRank(c) >= codeRank('5.0') && codeRank(c) < codeRank('10'));
-          else if (preset === 'survey') state.optFilters.codes = allCodes.filter(c => codeRank(c) >= codeRank('3.0') && codeRank(c) < codeRank('5.0'));
-          state.optFilters.page = 1;
-          renderOptCodeMultiList();
-          renderOptoolTab();
-        });
-      });
-    }
+    });
     $('#optProbFilter').addEventListener('change', e => { state.optFilters.prob = e.target.value; state.optFilters.page = 1; renderOptoolTab(); });
     $('#optYearFilter').addEventListener('change', e => { state.optFilters.year = e.target.value; state.optFilters.page = 1; renderOptoolTab(); });
+    if ($('#optTargetYearFilter')) {
+      $('#optTargetYearFilter').addEventListener('change', e => { state.optFilters.targetYear = e.target.value; state.optFilters.page = 1; renderOptoolTab(); });
+    }
+    if ($('#optMcdSearch')) {
+      $('#optMcdSearch').addEventListener('input', e => {
+        state.optFilters.mcdSearch = e.target.value;
+        renderOptMcdSection(state._lastOptMcdSummary || [], state._lastOptTySummary || [], Object.keys(STAGE_META), state.optool.length, state.optFilters.metric);
+      });
+    }
+    $$('#optMcdViewToggle .seg-btn').forEach(b => b.addEventListener('click', () => {
+      $$('#optMcdViewToggle .seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      state.optFilters.mcdView = b.dataset.view;
+      renderOptMcdSection(state._lastOptMcdSummary || [], state._lastOptTySummary || [], Object.keys(STAGE_META), (state._lastOptFiltered || state.optool).length, state.optFilters.metric);
+    }));
     $('#optSearch').addEventListener('input', e => { state.optFilters.search = e.target.value; state.optFilters.page = 1; renderOptLedger(getFilteredOptool()); });
     $('#btnOptReset').addEventListener('click', () => {
-      Object.assign(state.optFilters, { province: 'ALL', mcd: 'ALL', stage: 'ALL', codes: [], prob: 'ALL', year: 'ALL', search: '', page: 1 });
+      Object.assign(state.optFilters, { province: 'ALL', mcd: 'ALL', stage: 'ALL', codes: [], prob: 'ALL', year: 'ALL', targetYear: 'ALL', mcdSearch: '', search: '', page: 1 });
       state.colFilters.opt = {};
+      state.colFilters.optMcd = {};
       $('#optProvFilter').value = 'ALL'; populateOptMcd(); $('#optMcdFilter').value = 'ALL'; $('#optStageFilter').value = 'ALL';
       if ($('#optCodeSearch')) $('#optCodeSearch').value = '';
+      if ($('#optMcdSearch')) $('#optMcdSearch').value = '';
       renderOptCodeMultiList();
-      $('#optProbFilter').value = 'ALL'; $('#optYearFilter').value = 'ALL'; $('#optSearch').value = '';
+      $('#optProbFilter').value = 'ALL'; $('#optYearFilter').value = 'ALL';
+      if ($('#optTargetYearFilter')) $('#optTargetYearFilter').value = 'ALL';
+      $('#optSearch').value = '';
       renderOptoolTab();
     });
     $$('#optMetricToggle .seg-btn').forEach(b => b.addEventListener('click', () => {
@@ -4543,7 +5211,7 @@
         ['Program','Milestone','NEP Target Area','Accomp Area','NEP Target LHs','Accomp LHs','NEP Target ARBs','Accomp ARBs'],
         rows.map(r => {
           const mk = String(r.milestone || '').trim().toUpperCase();
-          const progLbl = (mk === 'LEASEHOLD' || mk === 'DOCUMENTATION OF DNYD' || mk === 'DOCUMENTATION OF DNYP' || isNonLadProgram(state.nepFilters.program)) ? 'Non-LAD' : 'LAD';
+          const progLbl = (mk === 'LEASEHOLD' || mk === 'DOCUMENTATION OF DNYD' || mk === 'DOCUMENTATION OF DNYP' || isNonLadProgram(state.nepFilters.programs)) ? 'Non-LAD' : 'LAD';
           return [progLbl, r.milestone, r.targetArea, r.accompArea, r.targetLHs, r.accompLHs, r.targetARBs, r.accompARBs];
         })
       );
@@ -4576,11 +5244,28 @@
         rows.map(s => [s.code, s.desc, s.stage, s.lhs, s.totalArea.toFixed(4), s.carpable.toFixed(4), s.workable, s.problematic, s.earliestDate, s.latestDate])
       );
     });
+    if ($('#btnExportOptMcdCsv')) {
+      $('#btnExportOptMcdCsv').addEventListener('click', () => {
+        if (state.optFilters.mcdView === 'targetYear') {
+          const rows = state._lastOptTySummary || [];
+          downloadCSV('DAR_R8_Optool_TargetYear_Summary.csv',
+            ['TargetYear','No_of_LHs','TotalArea','CARPable','Workable_LHs','Problematic_LHs','Municipalities','HighestCode','LatestDate'],
+            rows.map(t => [t.targetYear, t.lhs, t.totalArea.toFixed(4), t.carpable.toFixed(4), t.workable, t.problematic, t.mcds.size, t.highestCode, t.latestDate])
+          );
+        } else {
+          const rows = state._lastOptMcdSummary || [];
+          downloadCSV('DAR_R8_Optool_Municipality_Summary.csv',
+            ['Province','Municipality','No_of_LHs','TotalArea','CARPable','Workable_LHs','Problematic_LHs','TargetYears','HighestCode','HighestCodeDate','LatestDate'],
+            rows.map(m => [m.province, m.mcd, m.lhs, m.totalArea.toFixed(4), m.carpable.toFixed(4), m.workable, m.problematic, Object.entries(m.byTargetYear).map(([k, v]) => `${k}:${v}`).join('; '), m.highestCode, m.highestCodeDate, m.latestDate])
+          );
+        }
+      });
+    }
     $('#btnExportOptFullCsv').addEventListener('click', () => {
       const rows = state._lastOptFiltered || [];
       downloadCSV('DAR_R8_Optool_HighestCode_Detail.csv',
-        ['LHID','TitleNumber','LOName','MOA','Province','Municipality','Barangay','TotalArea','ComputedArea','CARPable','NonCARPable','Problematic','RawCurrentStatus','HighestCode','HighestCodeDate','HighestCodeDesc','LatestActivityDate'],
-        rows.map(r => [r.lhid, r.title, r.lo, r.moa, r.province, r.mcd, r.barangay, r.totalArea, r.computedArea, r.carpable, r.nonCarpable, r.problematic, r.rawStatus, r.hCode, r.hDate, CODE_DESCRIPTIONS[r.hCode] || '', r.latestDate])
+        ['LHID','TitleNumber','LOName','MOA','Province','Municipality','Barangay','TargetYear','TotalArea','ComputedArea','CARPable','NonCARPable','Problematic','RawCurrentStatus','HighestCode','HighestCodeDate','HighestCodeDesc','LatestActivityDate'],
+        rows.map(r => [r.lhid, r.title, r.lo, r.moa, r.province, r.mcd, r.barangay, r.targetYear, r.totalArea, r.computedArea, r.carpable, r.nonCarpable, r.problematic, r.rawStatus, r.hCode, r.hDate, CODE_DESCRIPTIONS[r.hCode] || '', r.latestDate])
       );
     });
   }
