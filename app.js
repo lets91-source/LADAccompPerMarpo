@@ -4965,7 +4965,40 @@
     $$('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
     $$('.modal-overlay').forEach(ov => ov.addEventListener('click', (e) => { if (e.target === ov) closeModal(ov.id); }));
 
-    // Shared multi-select popover open/close helper
+    // Shared multi-select popover open/close + responsive viewport fit helper
+    const positionMultiMenu = (wrap, menu) => {
+      if (!wrap || !menu) return;
+      const list = menu.querySelector('.multiselect-list');
+      menu.style.left = '';
+      menu.style.right = '';
+      menu.style.width = '';
+      if (list) list.style.maxHeight = '';
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const wrapRect = wrap.getBoundingClientRect();
+
+      if (vw > 680) {
+        const targetW = Math.min(340, vw - 28);
+        menu.style.width = `${targetW}px`;
+        const overflowRight = (wrapRect.left + targetW) - (vw - 12);
+        if (overflowRight > 0) {
+          const minLeftShift = 12 - wrapRect.left;
+          menu.style.left = `${Math.max(minLeftShift, -overflowRight)}px`;
+        }
+      }
+
+      if (list) {
+        const availBelow = vh - wrapRect.bottom - 16;
+        const headH = (menu.querySelector('.multiselect-head')?.offsetHeight || 0);
+        const footH = (menu.querySelector('.multiselect-foot')?.offsetHeight || 0);
+        const listBudget = availBelow - headH - footH - 12;
+        if (listBudget > 0 && listBudget < 270) {
+          list.style.maxHeight = `${Math.max(130, listBudget)}px`;
+        }
+      }
+    };
+
     const bindMultiDropdown = (wrapSel, trigSel, menuSel, searchSel, doneSel, onSearch) => {
       const wrap = $(wrapSel);
       const trig = $(trigSel);
@@ -4982,7 +5015,9 @@
         if (opening) {
           wrap.classList.add('open');
           trig.setAttribute('aria-expanded', 'true');
-          if (searchSel && $(searchSel)) $(searchSel).focus();
+          positionMultiMenu(wrap, menu);
+          const isDesktopPointer = window.innerWidth > 680 && !window.matchMedia('(pointer: coarse)').matches;
+          if (isDesktopPointer && searchSel && $(searchSel)) $(searchSel).focus({ preventScroll: true });
         }
       });
       if (menu) menu.addEventListener('click', (e) => e.stopPropagation());
@@ -4994,6 +5029,9 @@
       }
       if (searchSel && $(searchSel) && onSearch) $(searchSel).addEventListener('input', onSearch);
     };
+    window.addEventListener('resize', () => {
+      $$('.multiselect.open').forEach(wrap => positionMultiMenu(wrap, wrap.querySelector('.multiselect-menu')));
+    });
     document.addEventListener('click', () => {
       $$('.multiselect.open').forEach(el => {
         el.classList.remove('open');
