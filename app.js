@@ -24,6 +24,12 @@
   };
   const STORAGE_NEP_KEY = 'dar_r8_nep_overrides_v1';
   const STORAGE_CACHE_KEY = 'dar_r8_synced_cache_v5';
+  const STORAGE_AUTOSYNC_KEY = 'dar_r8_auto_sync_v1';
+  const AUTO_SYNC_INTERVAL_MS = 60000;
+  let _syncInFlight = null;
+  let _lastSyncAttemptAt = 0;
+  let _autoSyncTimer = null;
+  let _autoSyncEnabled = localStorage.getItem(STORAGE_AUTOSYNC_KEY) !== '0';
 
   const OFFICIAL_PROVINCES = [
     'BILIRAN',
@@ -716,67 +722,189 @@
     return fetchGvizSheet(sheetName);
   }
 
-  async function syncFromGoogleSheets(opts) {
-    const silent = !!(opts && opts.silent);
+  function computeDataFingerprint() {
+    const str = JSON.stringify({
+      c: state.conso,
+      n: state.nep,
+      o: state.optool,
+      p: state.pincs
+    });
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `${state.conso.length}:${state.nep.length}:${state.optool.length}:${state.pincs.length}:${h >>> 0}`;
+  }
+
+  function updateAutoSyncUi(isSyncing) {
+    const btn = $('#btnAutoSync');
+    const topDot = $('#topAutoSyncDot');
+    const topTxt = $('#topAutoSyncText');
+    const sideLabel = $('#sidebarSyncLabel');
+    if (btn) btn.classList.toggle('paused', !_autoSyncEnabled);
+    if (topDot) {
+      topDot.className = isSyncing
+        ? 'status-dot status-sync'
+        : (_autoSyncEnabled ? 'status-dot status-ok' : 'status-dot');
+    }
+    if (topTxt) {
+      topTxt.textContent = isSyncing
+        ? 'Syncing...'
+        : (_autoSyncEnabled ? 'Auto-Sync: ON' : 'Auto-Sync: OFF');
+    }
+    if (sideLabel) {
+      sideLabel.textContent = _autoSyncEnabled ? 'Auto-Sync (60s)' : 'Auto-Sync Paused';
+    }
+  }
+
+  function syncFromGoogleSheets(opts) {
+    if (_syncInFlight) return _syncInFlight;
+    const isManual = !(opts && opts.silent);
+    const isBackground = !!(opts && opts.background);
     const dot = $('#syncStatusDot');
     const txt = $('#syncStatusText');
-    dot.className = 'status-dot status-sync';
-    txt.textContent = silent ? 'Auto-syncing live from Google Sheets...' : 'Syncing live from Google Sheets...';
-    try {
-      const [consoRows, nepRows, optRows, ...pincsRawList] = await Promise.all([
-        fetchSheetUnfiltered('Conso'),
-        fetchSheetUnfiltered('NEP(CY2026 Target)'),
-        // OptoolBalance ONLY accepts unfiltered /api/sheet CSV — never filtered gviz!
-        fetchSheetUnfiltered('OptoolBalance', { noGvizFallback: true }),
-        ...PINCS_TABS.map(t => fetchSheetUnfiltered(t.sheet).catch(() => []))
-      ]);
-      const parsedConso = parseConsoRows(consoRows);
-      const parsedNep = parseNepRows(nepRows);
-      const parsedOpt = optRows ? parseOptoolRows(optRows) : null;
-      const parsedPincs = [];
-      PINCS_TABS.forEach((t, idx) => {
-        parsedPincs.push(...parsePincsRows(pincsRawList[idx] || [], t.province, t.sheet));
-      });
+    _lastSyncAttemptAt = Date.now();
+    if (dot) dot.className = 'status-dot status-sync';
+    if (txt) txt.textContent = isManual ? 'Syncing live from Google Sheets...' : 'Auto-syncing from Google Sheets...';
+    updateAutoSyncUi(true);
 
-      state.conso = parsedConso.data;
-      state.meta.consoPlaceholders = parsedConso.placeholders;
-      // Only update OptoolBalance from unfiltered CSV export; otherwise preserve full Nov 28 snapshot (3,111 LHs)
-      if (parsedOpt && parsedOpt.length > 0) {
-        state.optool = parsedOpt;
-      }
-      state.pincs = parsedPincs;
+    _syncInFlight = (async () => {
+      try {
+        const beforeSig = computeDataFingerprint();
+        const settled = await Promise.allSettled([
+          fetchSheetUnfiltered('Conso'),
+          fetchSheetUnfiltered('NEP(CY2026 Target)'),
+          // OptoolBalance ONLY accepts unfiltered /api/sheet CSV — never filtered gviz!
+          fetchSheetUnfiltered('OptoolBalance', { noGvizFallback: true }),
+          ...PINCS_TABS.map(t => fetchSheetUnfiltered(t.sheet))
+        ]);
 
-      // On silent auto-sync, preserve local in-app NEP edits if Google Sheet NEP still totals 0
-      const sheetNepSum = parsedNep.reduce((s, r) => s + r.targetArea + r.targetLHs + r.targetARBs, 0);
-      const hasLocalNep = !!localStorage.getItem(STORAGE_NEP_KEY);
-      if (!silent || sheetNepSum > 0 || !hasLocalNep) {
-        state.nep = parsedNep;
-        if (!silent || sheetNepSum > 0) localStorage.removeItem(STORAGE_NEP_KEY);
-      }
+        const consoRes = settled[0];
+        const nepRes = settled[1];
+        const optRes = settled[2];
+        const pincsRes = settled.slice(3);
 
-      state.meta.syncedAt = new Date().toISOString();
-      state.meta.source = 'google-sheets-live';
-      saveSyncedCache();
+        let updatedCoreCount = 0;
+        let lastErrMsg = '';
 
-      dot.className = 'status-dot status-ok';
-      txt.textContent = 'Live synced: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if ($('#lpSyncDot')) $('#lpSyncDot').className = 'status-dot status-ok';
-      if ($('#lpSyncText')) $('#lpSyncText').textContent = 'Live synced: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      populateFilterDropdowns();
-      renderAll();
-      if (!silent) {
-        showToast(`Live sync complete! Conso: ${state.conso.length}, NEP: ${state.nep.length}, Optool: ${state.optool.length}, PINCs: ${state.pincs.length}`);
+        if (consoRes.status === 'fulfilled' && Array.isArray(consoRes.value)) {
+          const parsedConso = parseConsoRows(consoRes.value);
+          state.conso = parsedConso.data;
+          state.meta.consoPlaceholders = parsedConso.placeholders;
+          updatedCoreCount++;
+        } else if (consoRes.status === 'rejected') {
+          lastErrMsg = consoRes.reason?.message || 'Conso sync failed';
+        }
+
+        if (nepRes.status === 'fulfilled' && Array.isArray(nepRes.value)) {
+          const parsedNep = parseNepRows(nepRes.value);
+          // On silent auto-sync, preserve local in-app NEP edits if Google Sheet NEP still totals 0
+          const sheetNepSum = parsedNep.reduce((s, r) => s + r.targetArea + r.targetLHs + r.targetARBs, 0);
+          const hasLocalNep = !!localStorage.getItem(STORAGE_NEP_KEY);
+          if (isManual || sheetNepSum > 0 || !hasLocalNep) {
+            state.nep = parsedNep;
+            if (isManual || sheetNepSum > 0) localStorage.removeItem(STORAGE_NEP_KEY);
+          }
+          updatedCoreCount++;
+        } else if (nepRes.status === 'rejected' && !lastErrMsg) {
+          lastErrMsg = nepRes.reason?.message || 'NEP sync failed';
+        }
+
+        if (optRes.status === 'fulfilled' && Array.isArray(optRes.value)) {
+          const parsedOpt = parseOptoolRows(optRes.value);
+          // Only update OptoolBalance from unfiltered CSV export; otherwise preserve existing full dataset
+          if (parsedOpt && parsedOpt.length > 0) {
+            state.optool = parsedOpt;
+            updatedCoreCount++;
+          }
+        } else if (optRes.status === 'rejected' && !lastErrMsg) {
+          lastErrMsg = optRes.reason?.message || 'Optool sync failed';
+        }
+
+        const anyPincsFulfilled = pincsRes.some(r => r.status === 'fulfilled');
+        if (anyPincsFulfilled) {
+          const parsedPincs = [];
+          PINCS_TABS.forEach((t, idx) => {
+            const res = pincsRes[idx];
+            if (res && res.status === 'fulfilled') {
+              parsedPincs.push(...parsePincsRows(res.value || [], t.province, t.sheet));
+            } else {
+              parsedPincs.push(...state.pincs.filter(p => p.province === t.province));
+            }
+          });
+          state.pincs = parsedPincs;
+        }
+
+        if (updatedCoreCount === 0 && !anyPincsFulfilled) {
+          throw new Error(lastErrMsg || 'Unable to reach Google Sheets right now.');
+        }
+
+        const afterSig = computeDataFingerprint();
+        const dataChanged = afterSig !== beforeSig;
+
+        state.meta.syncedAt = new Date().toISOString();
+        state.meta.source = 'google-sheets-live';
+        saveSyncedCache();
+
+        const syncTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (dot) dot.className = 'status-dot status-ok';
+        if (txt) txt.textContent = 'Live synced: ' + syncTimeStr;
+        if ($('#lpSyncDot')) $('#lpSyncDot').className = 'status-dot status-ok';
+        if ($('#lpSyncText')) $('#lpSyncText').textContent = (_autoSyncEnabled ? 'Auto-synced: ' : 'Live synced: ') + syncTimeStr;
+
+        if (!isBackground || dataChanged) {
+          populateFilterDropdowns();
+          renderAll();
+        }
+        if (isManual) {
+          showToast(`Live sync complete! Conso: ${state.conso.length}, NEP: ${state.nep.length}, Optool: ${state.optool.length}, PINCs: ${state.pincs.length}`);
+        } else if (isBackground && dataChanged) {
+          showToast(`Google Sheets updated (${syncTimeStr}) — dashboard refreshed automatically.`);
+        }
+      } catch (err) {
+        if (isManual) {
+          if (dot) dot.className = 'status-dot status-warn';
+          if (txt) txt.textContent = 'Using saved data (set Sheet to Viewer link or Import CSV)';
+          showToast(err.message);
+        } else {
+          if (dot) dot.className = 'status-dot status-warn';
+          const dt = state.meta.syncedAt ? new Date(state.meta.syncedAt).toLocaleString() : 'Snapshot';
+          if (txt) txt.textContent = (state.meta.source === 'google-sheets-live' ? 'Cached sync: ' : 'Snapshot: ') + dt;
+        }
+      } finally {
+        _syncInFlight = null;
+        updateAutoSyncUi(false);
       }
-    } catch (err) {
-      if (silent) {
-        dot.className = 'status-dot status-ok';
-        const dt = state.meta.syncedAt ? new Date(state.meta.syncedAt).toLocaleString() : 'Snapshot';
-        txt.textContent = (state.meta.source === 'google-sheets-live' ? 'Cached sync: ' : 'Snapshot: ') + dt;
-      } else {
-        dot.className = 'status-dot status-warn';
-        txt.textContent = 'Using saved data (set Sheet to Viewer link or Import CSV)';
-        showToast(err.message);
-      }
+    })();
+
+    return _syncInFlight;
+  }
+
+  function startAutoSyncLoop() {
+    if (_autoSyncTimer) {
+      clearInterval(_autoSyncTimer);
+      _autoSyncTimer = null;
+    }
+    if (_autoSyncEnabled) {
+      _autoSyncTimer = setInterval(() => {
+        if (!document.hidden && navigator.onLine !== false) {
+          syncFromGoogleSheets({ silent: true, background: true });
+        }
+      }, AUTO_SYNC_INTERVAL_MS);
+    }
+    updateAutoSyncUi(false);
+  }
+
+  function setAutoSyncEnabled(enabled) {
+    _autoSyncEnabled = !!enabled;
+    localStorage.setItem(STORAGE_AUTOSYNC_KEY, _autoSyncEnabled ? '1' : '0');
+    startAutoSyncLoop();
+    if (_autoSyncEnabled) {
+      showToast('Auto-sync enabled — refreshing from Google Sheets every 60s.');
+      syncFromGoogleSheets({ silent: true, background: true });
+    } else {
+      showToast('Auto-sync paused. Click "Sync Sheets" anytime to refresh manually.');
     }
   }
 
@@ -4612,8 +4740,20 @@
     populateFilterDropdowns();
     renderAll();
 
-    // Automatically pull fresh data from Google Sheets on every page load/refresh
+    // Automatically pull fresh data from Google Sheets on load + every 60s + on tab focus/reconnect
+    updateAutoSyncUi(false);
     syncFromGoogleSheets({ silent: true });
+    startAutoSyncLoop();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && _autoSyncEnabled && Date.now() - _lastSyncAttemptAt > 15000) {
+        syncFromGoogleSheets({ silent: true, background: true });
+      }
+    });
+    window.addEventListener('online', () => {
+      if (_autoSyncEnabled) {
+        syncFromGoogleSheets({ silent: true, background: true });
+      }
+    });
 
     // Tabs & Sidebar Navigation
     const TAB_META = {
@@ -4691,7 +4831,10 @@
     $('#sidebarBackdrop').addEventListener('click', closeMobileSidebar);
 
     // Top & Sidebar actions
-    $('#btnSyncSheets').addEventListener('click', syncFromGoogleSheets);
+    if ($('#btnAutoSync')) {
+      $('#btnAutoSync').addEventListener('click', () => setAutoSyncEnabled(!_autoSyncEnabled));
+    }
+    $('#btnSyncSheets').addEventListener('click', () => syncFromGoogleSheets());
     $('#sideSyncSheets').addEventListener('click', () => { closeMobileSidebar(); syncFromGoogleSheets(); });
     $('#btnPrint').addEventListener('click', () => window.print());
     $('#sidePrint').addEventListener('click', () => { closeMobileSidebar(); window.print(); });

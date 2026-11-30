@@ -806,6 +806,24 @@ body.sidebar-collapsed .sidebar-sync-box { justify-content: center; }
 .btn-primary:hover { background: var(--emerald-900); }
 .btn-gold { background: var(--gold-400); color: var(--emerald-950); }
 .btn-gold:hover { background: var(--gold-500); }
+.btn-autosync {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ecfdf5;
+  border-color: rgba(74, 222, 128, 0.45);
+  font-size: 11.5px;
+  padding: 6px 10px;
+}
+.btn-autosync:hover { background: rgba(255, 255, 255, 0.2); }
+.btn-autosync.paused {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.06);
+}
+.btn-autosync.paused .status-dot {
+  background: var(--slate-400);
+  box-shadow: none;
+  animation: none;
+}
 .btn-white { background: #fff; color: var(--emerald-900); }
 .btn-white:hover { background: var(--emerald-50); }
 .btn-outline { background: #fff; color: var(--slate-700); border-color: var(--slate-300); }
